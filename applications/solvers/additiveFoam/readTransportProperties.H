@@ -59,6 +59,14 @@ const dimensionedScalar Lf
     transportProperties.lookup("Lf")
 );
 
+//- Boiling point, the default temperature limit
+const scalar Tvap
+(
+    transportProperties.found("vaporization")
+  ? transportProperties.subDict("vaporization").lookup<scalar>("Tvap")
+  : vGreat
+);
+
 //- Liquid dynamic viscosity [kg/(m s)]
 const dimensionedScalar mu
 (

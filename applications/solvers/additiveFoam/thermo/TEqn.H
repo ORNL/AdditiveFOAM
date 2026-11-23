@@ -26,7 +26,7 @@
           - sources.qDot();
     }
 
-    const bool limitT = Tmax.value() < vGreat;
+    tmp<volScalarField> tA;
 
     phaseChange.begin(nThermoCorr, thermoTol);
 
@@ -60,16 +60,12 @@
             );
         }
 
-        // Optional implicit limit of the temperature
-        if (limitT)
+        // Implicit temperature limit
+        if (limitTemperature)
         {
-            const volScalarField A
-            (
-                "A",
-                dimensionedScalar(rhoCp.dimensions(), 1e15)*pos(T - Tmax)
-            );
+            tA = dimensionedScalar(rhoCp.dimensions(), 1e15)*pos(T - Tmax);
 
-            TEqn += rDeltaT*(fvm::Sp(A, T) - A*Tmax);
+            TEqn += rDeltaT*(fvm::Sp(tA(), T) - tA()*Tmax);
         }
 
         TEqn.solve();
@@ -77,6 +73,13 @@
         phaseChange.project(sensible);
 
         #include "thermo/updateEnthalpy.H"
+    }
+
+    if (limitTemperature)
+    {
+        Info<< "Temperature limit: removed power "
+            << fvc::domainIntegrate(rDeltaT*tA()*(T - Tmax)).value()
+            << " W" << endl;
     }
 
     #include "thermo/updateProperties.H"

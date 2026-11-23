@@ -62,7 +62,7 @@ PIMPLE
     nThermoCorrectors   20;
     thermoTolerance     1e-5;
     explicitSolve       true;
-    Tmax                3300.0;
+    limitTemperature    yes;
 }
 
 relaxationFactors

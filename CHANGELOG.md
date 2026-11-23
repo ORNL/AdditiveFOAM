@@ -2,6 +2,9 @@
 
 ## Features
 
+- `additiveFoam` limits the temperature to the boiling point `Tvap` of the
+  material with `limitTemperature yes` in `PIMPLE`, and logs the removed
+  power.
 - Added the `Fresnel` absorption model for the surface flux of
   `additiveVoFFoam`, with `optical` refractive indices in the material files.
   The log reports the absorbed and reflected power of each beam.
@@ -45,6 +48,8 @@
 ## Upgrade notes
 
 - `maxAlphaCo` of `additiveFoam` is renamed `maxPhaseChangeCo`.
+- The temperature limit of `additiveFoam` is enabled with `limitTemperature`;
+  `Tmax` is optional and defaults to `Tvap`.
 - The `DAS` entry is removed; the mushy-zone drag uses `Cu` (default 1e10).
 - Powder properties apply below the solidus only.
 - The moving heat source, function object and utility libraries moved from

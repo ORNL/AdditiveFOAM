@@ -5,12 +5,25 @@ label nThermoCorr =
 scalar thermoTol =
     pimple.dict().lookupOrDefault<scalar>("thermoTolerance", 1e-6);
 
-dimensionedScalar Tmax
+//- Optional temperature limit, the boiling point unless Tmax is given
+const Switch limitTemperature
+(
+    pimple.dict().lookupOrDefault<Switch>("limitTemperature", false)
+);
+
+const dimensionedScalar Tmax
 (
     "Tmax",
-    T.dimensions(),
-    pimple.dict().lookupOrDefault<scalar>("Tmax", vGreat)
+    dimTemperature,
+    pimple.dict().lookupOrDefault<scalar>("Tmax", Tvap)
 );
+
+if (limitTemperature && Tmax.value() >= vGreat)
+{
+    FatalErrorInFunction
+        << "limitTemperature needs Tmax or the vaporization entry of the "
+        << "material" << exit(FatalError);
+}
 
 // Integrate the total power input to domain
 const scalar totalPower = fvc::domainIntegrate(sources.qDot()).value();
