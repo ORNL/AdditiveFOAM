@@ -27,11 +27,12 @@ Class
     Foam::solidLiquidThermo
 
 Description
-    Equilibrium thermodynamics of the material along the phase-change path:
-    solid fraction, sensible enthalpy, heat capacity and conductivity of the
-    solid-liquid mixture. Solid properties are evaluated between 300 K and the
-    solidus, liquid properties between the liquidus and twice the liquidus.
-    The sensible enthalpy is relative to the solidus, where it is zero.
+    Thermodynamics of the material from transportProperties: the phase-change
+    path, density, thermal expansion, latent heat, optional vaporization
+    constants, and the solid fraction, sensible enthalpy, heat capacity and
+    conductivity of the solid-liquid mixture. Solid properties are evaluated
+    between 300 K and the solidus, liquid properties between the liquidus and
+    twice the liquidus. The sensible enthalpy is zero at the solidus.
 
 \*---------------------------------------------------------------------------*/
 
@@ -40,6 +41,7 @@ Description
 
 #include "thermoPath.H"
 #include "Polynomial.H"
+#include "dimensionedScalar.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -49,6 +51,20 @@ namespace Foam
 class solidLiquidThermo
 {
     // Private Data
+
+        //- Phase-change path
+        thermoPath path_;
+
+        dimensionedScalar rho_;
+        dimensionedScalar beta_;
+        dimensionedScalar Lf_;
+
+        //- Vaporization constants, when given
+        bool vaporization_;
+        scalar Tvap_;
+        scalar Lv_;
+        scalar M_;
+        scalar p0_;
 
         //- Path temperatures, ascending
         scalarField T_;
@@ -106,20 +122,44 @@ public:
 
         solidLiquidThermo
         (
-            const thermoPath& path,
-            const dictionary& solidDict,
-            const dictionary& liquidDict
+            const IOdictionary& transportProperties,
+            const Time& runTime
         )
         :
-            CpS_(solidDict.lookup("Cp")),
-            CpL_(liquidDict.lookup("Cp")),
-            kappaS_(solidDict.lookup("kappa")),
-            kappaL_(liquidDict.lookup("kappa")),
-            Ts_(path.solidus()),
-            Tl_(path.liquidus())
+            path_(transportProperties, runTime),
+            rho_("rho", dimDensity, transportProperties.lookup("rho")),
+            beta_
+            (
+                "beta",
+                dimless/dimTemperature,
+                transportProperties.lookup("beta")
+            ),
+            Lf_("Lf", dimEnergy/dimMass, transportProperties.lookup("Lf")),
+            vaporization_(transportProperties.found("vaporization")),
+            Tvap_(vGreat),
+            Lv_(0),
+            M_(0),
+            p0_(101325),
+            CpS_(transportProperties.subDict("solid").lookup("Cp")),
+            CpL_(transportProperties.subDict("liquid").lookup("Cp")),
+            kappaS_(transportProperties.subDict("solid").lookup("kappa")),
+            kappaL_(transportProperties.subDict("liquid").lookup("kappa")),
+            Ts_(path_.solidus()),
+            Tl_(path_.liquidus())
         {
-            T_ = path.x();
-            fs_ = path.y();
+            if (vaporization_)
+            {
+                const dictionary& dict =
+                    transportProperties.subDict("vaporization");
+
+                Tvap_ = dict.lookup<scalar>("Tvap");
+                Lv_ = dict.lookup<scalar>("Lv");
+                M_ = dict.lookup<scalar>("M");
+                p0_ = dict.lookupOrDefault<scalar>("p0", p0_);
+            }
+
+            T_ = path_.x();
+            fs_ = path_.y();
 
             for (label i = 1; i < T_.size(); i++)
             {
@@ -151,6 +191,56 @@ public:
 
 
     // Member Functions
+
+        const thermoPath& path() const
+        {
+            return path_;
+        }
+
+        const dimensionedScalar& rho() const
+        {
+            return rho_;
+        }
+
+        const dimensionedScalar& beta() const
+        {
+            return beta_;
+        }
+
+        const dimensionedScalar& Lf() const
+        {
+            return Lf_;
+        }
+
+        //- True when vaporization constants are given
+        bool vaporization() const
+        {
+            return vaporization_;
+        }
+
+        //- Boiling point [K], vGreat without vaporization
+        scalar Tvap() const
+        {
+            return Tvap_;
+        }
+
+        //- Latent heat of vaporization [J/kg]
+        scalar Lv() const
+        {
+            return Lv_;
+        }
+
+        //- Molar mass [kg/mol]
+        scalar M() const
+        {
+            return M_;
+        }
+
+        //- Ambient pressure of the boiling point [Pa]
+        scalar p0() const
+        {
+            return p0_;
+        }
 
         scalar solidus() const
         {

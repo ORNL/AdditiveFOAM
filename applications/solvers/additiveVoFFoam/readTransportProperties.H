@@ -11,24 +11,15 @@ IOdictionary transportProperties
 );
 
 //- Metal
-thermoPath path(transportProperties, runTime);
-
-const solidLiquidThermo thermo
-(
-    path,
-    transportProperties.subDict("solid"),
-    transportProperties.subDict("liquid")
-);
+const solidLiquidThermo thermo(transportProperties, runTime);
+const thermoPath& path = thermo.path();
 
 const dimensionedScalar solidus("solidus", dimTemperature, thermo.solidus());
 const dimensionedScalar liquidus("liquidus", dimTemperature, thermo.liquidus());
 
-const dimensionedScalar rho1
-(
-    "rho",
-    dimDensity,
-    transportProperties.lookup("rho")
-);
+const dimensionedScalar& rho1 = thermo.rho();
+const dimensionedScalar& beta1 = thermo.beta();
+const dimensionedScalar& Lf = thermo.Lf();
 
 const dimensionedScalar mu1
 (
@@ -37,26 +28,12 @@ const dimensionedScalar mu1
     transportProperties.lookup("mu")
 );
 
-const dimensionedScalar beta1
-(
-    "beta",
-    dimless/dimTemperature,
-    transportProperties.lookup("beta")
-);
-
-//- Mushy-zone constant per unit density; a large value keeps the solid rigid
+//- Mushy-zone constant
 const dimensionedScalar Cu
 (
     "Cu",
     dimless/dimTime,
     transportProperties.lookupOrDefault<scalar>("Cu", 1e10)
-);
-
-const dimensionedScalar Lf
-(
-    "Lf",
-    dimEnergy/dimMass,
-    transportProperties.lookup("Lf")
 );
 
 //- Surface tension at the liquidus and its temperature coefficient
@@ -75,39 +52,24 @@ const dimensionedScalar dSigmadT
 );
 
 //- Optional recoil pressure, 0.54*p0*exp(Lv*M/R*(1/Tvap - 1/T))
-const bool recoil(transportProperties.found("vaporization"));
-const dictionary vaporizationDict
-(
-    transportProperties.subOrEmptyDict("vaporization")
-);
-const scalar Tvap(recoil ? vaporizationDict.lookup<scalar>("Tvap") : 1);
+const bool recoil(thermo.vaporization());
+const scalar Tvap(thermo.Tvap());
 const scalar TvapTheta
 (
-    recoil
-  ? vaporizationDict.lookup<scalar>("Lv")
-   *vaporizationDict.lookup<scalar>("M")
-   /constant::physicoChemical::R.value()
-  : 0
+    thermo.Lv()*thermo.M()/constant::physicoChemical::R.value()
 );
-const scalar pRecoil0
-(
-    0.54*vaporizationDict.lookupOrDefault<scalar>("p0", 101325)
-);
+const scalar pRecoil0(0.54*thermo.p0());
 
 //- Hertz-Knudsen evaporation coefficient with the Anisimov back flux
 const scalar evaporationCoeff
 (
     recoil
-  ? 0.82*vaporizationDict.lookupOrDefault<scalar>("p0", 101325)
+  ? 0.82*thermo.p0()*thermo.Lv()
    *Foam::sqrt
     (
-        scalar
-        (
-            vaporizationDict.lookup<scalar>("M")
-           /(2*constant::mathematical::pi*constant::physicoChemical::R.value())
-        )
+        thermo.M()
+       /(2*constant::mathematical::pi*constant::physicoChemical::R.value())
     )
-   *vaporizationDict.lookup<scalar>("Lv")
   : 0
 );
 

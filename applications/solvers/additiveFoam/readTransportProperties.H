@@ -10,14 +10,8 @@ IOdictionary transportProperties
     )
 );
 
-thermoPath path(transportProperties, runTime);
-
-const solidLiquidThermo thermo
-(
-    path,
-    transportProperties.subDict("solid"),
-    transportProperties.subDict("liquid")
-);
+const solidLiquidThermo thermo(transportProperties, runTime);
+const thermoPath& path = thermo.path();
 
 const dimensionedScalar solidus("solidus", dimTemperature, thermo.solidus());
 const dimensionedScalar liquidus("liquidus", dimTemperature, thermo.liquidus());
@@ -27,21 +21,9 @@ const dictionary& powderDict(transportProperties.subDict("powder"));
 const Polynomial<3> CpPowder(powderDict.lookup("Cp"));
 const Polynomial<3> kappaPowder(powderDict.lookup("kappa"));
 
-// Reference density [kg/m^3]
-const dimensionedScalar rho
-(
-    "rho",
-    dimDensity,
-    transportProperties.lookup("rho")
-);
-
-// Thermal expansion coefficient [1/K]
-const dimensionedScalar beta
-(
-    "beta",
-    dimless/dimTemperature,
-    transportProperties.lookup("beta")
-);
+const dimensionedScalar& rho = thermo.rho();
+const dimensionedScalar& beta = thermo.beta();
+const dimensionedScalar& Lf = thermo.Lf();
 
 //- Mushy-zone constant
 const dimensionedScalar Cu
@@ -51,21 +33,8 @@ const dimensionedScalar Cu
     transportProperties.lookupOrDefault<scalar>("Cu", 1e10)
 );
 
-//- Latent heat of fusion [J/kg]
-const dimensionedScalar Lf
-(
-    "Lf",
-    dimEnergy/dimMass,
-    transportProperties.lookup("Lf")
-);
-
 //- Boiling point, the default temperature limit
-const scalar Tvap
-(
-    transportProperties.found("vaporization")
-  ? transportProperties.subDict("vaporization").lookup<scalar>("Tvap")
-  : vGreat
-);
+const scalar Tvap = thermo.Tvap();
 
 //- Liquid dynamic viscosity [kg/(m s)]
 const dimensionedScalar mu
