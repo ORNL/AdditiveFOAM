@@ -54,6 +54,11 @@ public:
     {}
 
     virtual scalar eta(const scalar aspectRatio) const;
+
+    virtual word scope() const
+    {
+        return "volumetric";
+    }
 };
 
 } // End namespace absorptionModels

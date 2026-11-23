@@ -62,7 +62,20 @@ public:
     virtual ~absorptionModel()
     {}
 
+    //- Absorptivity of a volumetric source, from the melt pool aspect ratio
     virtual scalar eta(const scalar aspectRatio) const = 0;
+
+    //- Absorptivity at the incidence cosine cosTheta
+    virtual scalar eta(const scalar aspectRatio, const scalar cosTheta) const
+    {
+        return eta(aspectRatio);
+    }
+
+    //- Deposition the model applies to: surface, volumetric or any
+    virtual word scope() const
+    {
+        return "any";
+    }
 
     void operator=(const absorptionModel&) = delete;
 };

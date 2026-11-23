@@ -26,6 +26,7 @@ License
 \*---------------------------------------------------------------------------*/
 
 #include "movingHeatSources.H"
+#include "fvcGrad.H"
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
@@ -170,7 +171,7 @@ Foam::labelList Foam::movingHeatSources::surfaceCells
     const volScalarField& alpha
 ) const
 {
-    // Columns are identified by their cell-centre (x, y) on a 1 nm grid
+    // Columns are identified by their cell-center (x, y) on a 1 nm grid
     auto column = [](const point& c)
     {
         return labelPair(round(c.x()*1e9), round(c.y()*1e9));
@@ -218,6 +219,19 @@ Foam::labelList Foam::movingHeatSources::surfaceCells
 
 void Foam::movingHeatSources::update()
 {
+    forAll(sources_, i)
+    {
+        if (sources_[i].absorption().scope() == "surface")
+        {
+            FatalErrorInFunction
+                << "Absorption model " << sources_[i].absorption().type()
+                << " of source " << sources_[i].name()
+                << " describes a surface hit; the source is volumetric here. "
+                << "Use constant or Kelly."
+                << exit(FatalError);
+        }
+    }
+
     integrate
     (
         [](const movingHeatSource& source)
@@ -232,13 +246,61 @@ void Foam::movingHeatSources::update(const volScalarField& alpha)
 {
     const labelList cells(surfaceCells(alpha));
 
+    // Incidence cosine of the vertical beam on the surface
+    const volVectorField gradAlpha(fvc::grad(alpha));
+    scalarField cosTheta(cells.size(), 1.0);
+    forAll(cells, i)
+    {
+        const vector& g = gradAlpha[cells[i]];
+        cosTheta[i] = mag(g.z())/(mag(g) + vSmall);
+    }
+
+    forAll(sources_, i)
+    {
+        if (sources_[i].absorption().scope() == "volumetric")
+        {
+            FatalErrorInFunction
+                << "Absorption model " << sources_[i].absorption().type()
+                << " of source " << sources_[i].name()
+                << " describes a volumetric source; the beam is absorbed at "
+                << "the metal surface here. Use constant or Fresnel."
+                << exit(FatalError);
+        }
+    }
+
+    scalarField absorbed(sources_.size(), 0), reflected(sources_.size(), 0);
+    labelList nCalls(sources_.size(), 0);
+    label sourcei = 0;
+
     integrate
     (
-        [&cells](const movingHeatSource& source)
+        [&](const movingHeatSource& source)
         {
-            return source.qDot(cells);
+            while (sourcei < sources_.size() && &sources_[sourcei] != &source)
+            {
+                sourcei++;
+            }
+            scalar a = 0, r = 0;
+            tmp<volScalarField> tq(source.qDot(cells, cosTheta, a, r));
+            if (sourcei < sources_.size())
+            {
+                absorbed[sourcei] += a;
+                reflected[sourcei] += r;
+                nCalls[sourcei]++;
+            }
+            return tq;
         }
     );
+
+    forAll(sources_, i)
+    {
+        if (nCalls[i] && sources_[i].beam().power() > small)
+        {
+            Info<< "Beam " << sources_[i].name() << ": absorbed "
+                << absorbed[i]/nCalls[i] << " W, reflected "
+                << reflected[i]/nCalls[i] << " W" << endl;
+        }
+    }
 }
 
 // ************************************************************************* //

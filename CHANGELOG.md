@@ -2,6 +2,9 @@
 
 ## Features
 
+- Added the `Fresnel` absorption model for the surface flux of
+  `additiveVoFFoam`, with `optical` refractive indices in the material files.
+  The log reports the absorbed and reflected power of each beam.
 - `additiveVoFFoam` cools the free surface by evaporation and radiation
   (`emissivity`, `Tambient`).
 - Surface tension, Marangoni stress and recoil pressure are evaluated on the
