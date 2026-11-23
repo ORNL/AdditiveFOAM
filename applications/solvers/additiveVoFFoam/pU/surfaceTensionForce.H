@@ -23,7 +23,7 @@ surfaceScalarField surfaceTensionForce
 
     const surfaceVectorField nHatf(gradAlphaf/(mag(gradAlphaf) + deltaN));
 
-    // Curvature, smoothed towards the interface centre
+    // Curvature, smoothed toward the interface
     const volScalarField K(-fvc::div(nHatf & mesh.Sf()));
 
     const volScalarField w(sqrt(alpha1c*(1.0 - alpha1c) + 0.001));
@@ -51,13 +51,23 @@ surfaceScalarField surfaceTensionForce
         sigma0 + dSigmadT*(max(T, solidus) - liquidus)
     );
 
-    // Normal pressure jump of the liquid-gas pair: capillary pressure and
-    // recoil pressure of the evaporating liquid
-    surfaceScalarField pJumpf(fvc::interpolate(sigma)*Kf);
+    const volScalarField alphaLiquid(max(alpha1c - alphaSolid, scalar(0)));
+    const volScalarField alpha2c(1.0 - alpha1c);
+
+    // Surface properties are taken from the liquid side of the face
+    const surfaceScalarField alphaLiquidf(fvc::interpolate(alphaLiquid));
+
+    auto liquidFace = [&](const auto& field)
+    {
+        return fvc::interpolate(alphaLiquid*field)/max(alphaLiquidf, small);
+    };
+
+    // Capillary and recoil pressure jump
+    surfaceScalarField pJumpf(liquidFace(sigma)*Kf);
 
     if (recoil)
     {
-        pJumpf += fvc::interpolate
+        const volScalarField pRecoil
         (
             dimensionedScalar(dimPressure, pRecoil0)
            *exp
@@ -69,20 +79,19 @@ surfaceScalarField surfaceTensionForce
                 )
             )
         );
-    }
 
-    const volScalarField alphaL(max(alpha1c - alphaSolid, scalar(0)));
-    const volScalarField alpha2c(1.0 - alpha1c);
+        pJumpf += liquidFace(pRecoil);
+    }
 
     surfaceTensionForce +=
         pJumpf
        *(
-            fvc::interpolate(alpha2c)*fvc::snGrad(alphaL)
-          - fvc::interpolate(alphaL)*fvc::snGrad(alpha2c)
+            fvc::interpolate(alpha2c)*fvc::snGrad(alphaLiquid)
+          - fvc::interpolate(alphaLiquid)*fvc::snGrad(alpha2c)
         );
 
     // Marangoni stress
-    const surfaceVectorField gradSigmaf(fvc::interpolate(fvc::grad(sigma)));
+    const surfaceVectorField gradSigmaf(liquidFace(fvc::grad(sigma)));
 
     surfaceTensionForce +=
         (

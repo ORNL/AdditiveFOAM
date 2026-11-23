@@ -280,6 +280,21 @@ const sensibleEnergy sensible
     rho2.value()
 };
 
+//- Linearized surface cooling
+volScalarField surfaceCoolingSp
+(
+    IOobject("surfaceCoolingSp", runTime.name(), mesh),
+    mesh,
+    dimensionedScalar(dimPower/dimVolume/dimTemperature, 0)
+);
+volScalarField surfaceCoolingSu
+(
+    IOobject("surfaceCoolingSu", runTime.name(), mesh),
+    mesh,
+    dimensionedScalar(dimPower/dimVolume, 0)
+);
+scalar evaporationPower = 0, radiationPower = 0, surfaceArea = 0;
+
 #include "thermo/updateProperties.H"
 rhoCp.oldTime();
 rhoH.oldTime();

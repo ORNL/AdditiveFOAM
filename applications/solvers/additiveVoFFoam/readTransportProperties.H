@@ -94,6 +94,33 @@ const scalar pRecoil0
     0.54*vaporizationDict.lookupOrDefault<scalar>("p0", 101325)
 );
 
+//- Hertz-Knudsen evaporation coefficient with the Anisimov back flux
+const scalar evaporationCoeff
+(
+    recoil
+  ? 0.82*vaporizationDict.lookupOrDefault<scalar>("p0", 101325)
+   *Foam::sqrt
+    (
+        scalar
+        (
+            vaporizationDict.lookup<scalar>("M")
+           /(2*constant::mathematical::pi*constant::physicoChemical::R.value())
+        )
+    )
+   *vaporizationDict.lookup<scalar>("Lv")
+  : 0
+);
+
+//- Surface radiation
+const scalar emissivity
+(
+    transportProperties.lookupOrDefault<scalar>("emissivity", 0)
+);
+const scalar Tambient
+(
+    transportProperties.lookupOrDefault<scalar>("Tambient", 300)
+);
+
 //- Gas
 const dictionary& gasDict(transportProperties.subDict("gas"));
 

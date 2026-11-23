@@ -2,6 +2,10 @@
 
 ## Features
 
+- `additiveVoFFoam` cools the free surface by evaporation and radiation
+  (`emissivity`, `Tambient`).
+- Surface tension, Marangoni stress and recoil pressure are evaluated on the
+  liquid side of the interface.
 - `additiveFoam` solves the energy equation in conservative enthalpy form, as
   `additiveVoFFoam` does, including across mesh changes.
 - Both solvers share the `phaseChangeSolver` and `solidLiquidThermo` classes.

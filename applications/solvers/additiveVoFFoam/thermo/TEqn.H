@@ -23,8 +23,12 @@
     // Energy equation in conservative enthalpy form, linearized in T
     phaseChange.begin(nThermoCorr, thermoTol);
 
+    const labelList surfaceCells(sources.surfaceCells(alpha1));
+
     while (phaseChange.loop())
     {
+        #include "thermo/surfaceCooling.H"
+
         const surfaceScalarField rhoCpPhi
         (
             "rhoCpPhi",
@@ -54,6 +58,8 @@
          ==
             sources.qDot()
           + phaseChange.latentSource()
+          - surfaceCoolingSu
+          - fvm::Sp(surfaceCoolingSp, T)
         );
 
         TEqn.relax();
@@ -62,6 +68,13 @@
         phaseChange.project(sensible);
 
         #include "thermo/updateProperties.H"
+    }
+
+    if (evaporationCoeff > 0 || emissivity > 0)
+    {
+        Info<< "Surface cooling: evaporation " << evaporationPower
+            << " W, radiation " << radiationPower
+            << " W, area " << surfaceArea << " m2" << endl;
     }
 
     // Largest liquid fraction of the cell, limited by its metal
