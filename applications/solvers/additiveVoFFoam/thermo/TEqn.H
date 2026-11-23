@@ -76,8 +76,4 @@
             << " W, radiation " << radiationPower
             << " W, area " << surfaceArea << " m2" << endl;
     }
-
-    // Largest liquid fraction of the cell, limited by its metal
-    alphaMelted = min(alpha1c, max(alphaMelted, alpha1c - alphaSolid));
-    alphaMelted.correctBoundaryConditions();
 }

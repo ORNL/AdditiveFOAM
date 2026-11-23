@@ -72,22 +72,6 @@ alphaSolid.correctBoundaryConditions();
 
 phaseChangeSolver phaseChange(T, alphaSolid, path, rho1*Lf, &alpha1c);
 
-//- Volume fraction of metal that has been liquid
-volScalarField alphaMelted
-(
-    IOobject
-    (
-        IOobject::groupName("alpha", "melted"),
-        runTime.name(),
-        mesh,
-        IOobject::READ_IF_PRESENT,
-        IOobject::AUTO_WRITE
-    ),
-    mesh,
-    dimensionedScalar(dimless, 0),
-    zeroGradientFvPatchScalarField::typeName
-);
-
 Info<< "Reading field p_rgh\n" << endl;
 volScalarField p_rgh
 (

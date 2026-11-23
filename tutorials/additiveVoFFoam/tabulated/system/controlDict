@@ -52,4 +52,13 @@ maxAlphaCo      1;
 
 maxCapillaryCo  4;
 
+functions
+{
+    meltedFraction
+    {
+        type    meltedFraction;
+        libs    ("libadditiveFoamFunctionObjects.so");
+    }
+}
+
 // ************************************************************************* //

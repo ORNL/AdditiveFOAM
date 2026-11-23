@@ -5,6 +5,8 @@
 - `additiveFoam` limits the temperature to the boiling point `Tvap` of the
   material with `limitTemperature yes` in `PIMPLE`, and logs the removed
   power.
+- Added the `meltedFraction` function object, which writes `alpha.melted`,
+  the volume fraction of metal that has been liquid, in both solvers.
 - Added the `Fresnel` absorption model for the surface flux of
   `additiveVoFFoam`, with `optical` refractive indices in the material files.
   The log reports the absorbed and reflected power of each beam.
@@ -22,8 +24,7 @@
   melt-pool simulations. It includes surface tension with Marangoni stress,
   recoil pressure, mushy-zone drag, thermal buoyancy, and a conservative
   enthalpy formulation of melting and solidification on the material
-  `thermoPath`. `alpha.melted` records the metal that has melted, for
-  fusion-zone cross-sections of the track.
+  `thermoPath`.
 - Moving heat sources can be absorbed as a surface flux at the first metal
   surface reached by the beam, using the planar profile of any heat-source
   model and the scan-path subcycling of the volumetric sources.
