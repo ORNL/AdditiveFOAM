@@ -11,6 +11,7 @@ EXE_LIBS = \
     -L$(FOAM_USER_LIBBIN) \
     -lmovingBeamModels \
     -ladditiveFoamUtilities \
+    -ladditiveFoamFvPatchFields \
     -lfiniteVolume \
     -lmeshTools \
     -lrandomProcesses

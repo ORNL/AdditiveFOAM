@@ -10,6 +10,7 @@ EXE_LIBS = \
     -L$(FOAM_USER_LIBBIN) \
     -lmovingBeamModels \
     -ladditiveFoamUtilities \
+    -ladditiveFoamFvPatchFields \
     -linterfaceCompression \
     -lfiniteVolume \
     -lmeshTools

@@ -52,6 +52,9 @@
   `Tmax` is optional and defaults to `Tvap`.
 - The `DAS` entry is removed; the mushy-zone drag uses `Cu` (default 1e10).
 - Powder properties apply below the solidus only.
+- The `marangoni` and `mixedTemperature` boundary conditions moved to
+  `src/derivedFvPatchFields` (`libadditiveFoamFvPatchFields`) and are
+  available in both solvers.
 - The moving heat source, function object and utility libraries moved from
   `applications/solvers/additiveFoam` to `src`. Library names are unchanged.
   `ADDITIVEFOAM_SRC` points to the new location.

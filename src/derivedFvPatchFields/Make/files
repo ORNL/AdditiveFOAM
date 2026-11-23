@@ -1,0 +1,4 @@
+marangoni/marangoniFvPatchVectorField.C
+mixedTemperature/mixedTemperatureFvPatchScalarField.C
+
+LIB = $(FOAM_USER_LIBBIN)/libadditiveFoamFvPatchFields
