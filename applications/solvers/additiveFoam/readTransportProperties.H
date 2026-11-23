@@ -43,12 +43,12 @@ const dimensionedScalar beta
     transportProperties.lookup("beta")
 );
 
-//- Length scale of mushy zone [m]
-const dimensionedScalar DAS
+//- Mushy-zone constant
+const dimensionedScalar Cu
 (
-    "DAS",
-    dimLength,
-    transportProperties.lookup("DAS")
+    "Cu",
+    dimless/dimTime,
+    transportProperties.lookupOrDefault<scalar>("Cu", 1e10)
 );
 
 //- Latent heat of fusion [J/kg]

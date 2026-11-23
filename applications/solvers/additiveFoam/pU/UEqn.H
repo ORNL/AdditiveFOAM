@@ -1,10 +1,16 @@
 // Solve the Momentum equation
 
+// Carman-Kozeny mushy-zone drag
+const volScalarField porosity(min(max(1.0 - alphaSolid, scalar(0)), scalar(1)));
+
 const volScalarField D
 (
     "D",
-    nu*(180.0/sqr(DAS))*pow(min(alphaSolid, 0.95), 2.0)
-  / pow(1.0 - min(alphaSolid, 0.95), 3.0)
+    min
+    (
+        Cu*sqr(1.0 - porosity)/(pow3(porosity) + 0.001),
+        dimensionedScalar(dimless/dimTime, 1e12)
+    )
 );
 
 fvVectorMatrix UEqn

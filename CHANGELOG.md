@@ -5,6 +5,8 @@
 - `additiveFoam` solves the energy equation in conservative enthalpy form, as
   `additiveVoFFoam` does, including across mesh changes.
 - Both solvers share the `phaseChangeSolver` and `solidLiquidThermo` classes.
+- Both solvers use the Carman-Kozeny mushy-zone drag with the optional
+  constant `Cu`.
 - Added `additiveVoFFoam`, a transient heat transfer and fluid flow solver
   with a volume of fluid metal-gas free surface for resolved powder-bed and
   melt-pool simulations. It includes surface tension with Marangoni stress,
@@ -36,6 +38,7 @@
 ## Upgrade notes
 
 - `maxAlphaCo` of `additiveFoam` is renamed `maxPhaseChangeCo`.
+- The `DAS` entry is removed; the mushy-zone drag uses `Cu` (default 1e10).
 - Powder properties apply below the solidus only.
 - The moving heat source, function object and utility libraries moved from
   `applications/solvers/additiveFoam` to `src`. Library names are unchanged.
