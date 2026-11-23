@@ -7,7 +7,6 @@
 \*---------------------------------------------------------------------------*/
 FoamFile
 {
-    version     2.0;
     format      ascii;
     class       dictionary;
     location    "system";
@@ -28,12 +27,13 @@ gradSchemes
 divSchemes
 {
     default         Gauss upwind;
+    div(phi,U)      Gauss linear;
 }
 
 laplacianSchemes
 {
     default             Gauss linear corrected;
-    laplacian(kappa,T)	Gauss harmonic corrected;
+    laplacian(kappa,T)  Gauss harmonic corrected;
 }
 
 interpolationSchemes
@@ -45,6 +45,5 @@ snGradSchemes
 {
     default         corrected;
 }
-
 
 // ************************************************************************* //

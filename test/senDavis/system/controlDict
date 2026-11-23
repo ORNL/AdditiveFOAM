@@ -7,30 +7,35 @@
 \*---------------------------------------------------------------------------*/
 FoamFile
 {
-    version     2.0;
     format      ascii;
-    class       volVectorField;
-    object      U;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-dimensions      [0 1 -1 0 0 0 0];
+application     additiveVoFFoam;
 
-internalField   uniform (0 0 0);
+startFrom       latestTime;
+startTime       0;
+stopAt          endTime;
+endTime         0.1;
+deltaT          1e-7;
 
-boundaryField
-{
-    "(bottom|left|right)"
-    {
-        type            noSlip;
-    }
+writeControl    adjustableRunTime;
+writeInterval   0.01;
+purgeWrite      0;
+writeFormat     binary;
+writePrecision  12;
+writeCompression off;
+timeFormat      general;
+timePrecision   10;
+runTimeModifiable no;
 
-    top
-    {
-        type            marangoni;
-        dSigmadT        -8e-5;
-        value           uniform (0 0 0);
-    }
-}
+adjustTimeStep  yes;
+maxCo           0.5;
+maxAlphaCo      1;
+maxDeltaT       1e-4;
+maxCapillaryCo  10;
 
 // ************************************************************************* //

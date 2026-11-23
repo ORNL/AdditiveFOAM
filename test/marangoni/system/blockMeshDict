@@ -7,39 +7,30 @@
 \*---------------------------------------------------------------------------*/
 FoamFile
 {
-    version     2.0;
     format      ascii;
     class       dictionary;
+    location    "system";
     object      blockMeshDict;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
-xmin 0.0;
-xmax 0.01;
-ymin 0.0;
-ymax 0.005;
-zmin -5e-5;
-zmax 5e-5;
 
+L       1e-3;
+Ly      2e-4;
+dz      1e-5;
+nx      100;
+ny      20;
+
+convertToMeters 1;
 
 vertices
 (
-    ($xmin $ymin $zmin)    //0
-    ($xmax $ymin $zmin)    //1
-    ($xmax $ymax $zmin)    //2
-    ($xmin $ymax $zmin)    //3 
-    ($xmin $ymin $zmax)    //4
-    ($xmax $ymin $zmax)    //5
-    ($xmax $ymax $zmax)    //6
-    ($xmin $ymax $zmax)    //7
+    (0  0   0)   ($L 0   0)   ($L $Ly 0)   (0 $Ly 0)
+    (0  0   $dz) ($L 0   $dz) ($L $Ly $dz) (0 $Ly $dz)
 );
 
 blocks
 (
-    hex (0 1 2 3 4 5 6 7) (200 100 1) simpleGrading (1 1  1)
-);
-
-edges
-(
+    hex (0 1 2 3 4 5 6 7) ($nx $ny 1) simpleGrading (1 1 1)
 );
 
 boundary
@@ -47,48 +38,28 @@ boundary
     bottom
     {
         type wall;
-        faces
-        (
-            (0 5 4 1)
-        );
+        faces ((0 1 5 4));
     }
     top
     {
         type wall;
-        faces
-        (
-            (2 3 7 6)
-        );
+        faces ((3 7 6 2));
     }
     left
     {
         type wall;
-        faces
-        (
-            (0 4 7 3)
-        );
+        faces ((0 4 7 3));
     }
     right
     {
         type wall;
-        faces
-        (
-            (1 2 6 5)
-        );
+        faces ((1 2 6 5));
     }
     frontAndBack
     {
         type empty;
-        faces
-        (
-            (0 3 2 1)
-            (4 5 6 7)
-        );
+        faces ((0 3 2 1) (4 5 6 7));
     }
-);
-
-mergePatchPairs
-(
 );
 
 // ************************************************************************* //

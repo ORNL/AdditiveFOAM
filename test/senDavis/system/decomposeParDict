@@ -7,35 +7,15 @@
 \*---------------------------------------------------------------------------*/
 FoamFile
 {
-    version     2.0;
     format      ascii;
-    class       volScalarField;
-    object      T;
+    class       dictionary;
+    location    "system";
+    object      decomposeParDict;
 }
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
-dimensions      [0 0 0 1 0 0 0];
+numberOfSubdomains  8;
 
-internalField   uniform 273.15;
-
-boundaryField
-{
-    "(bottom|top)"
-    {
-        type            zeroGradient;
-        value           $internalField;
-    }
-    left
-    {
-        type            fixedValue;
-        value           uniform 275.15;
-    }
-    right
-    {
-        type            fixedValue;
-        value           uniform 273.15;
-    }
-}
-
+method              scotch;
 
 // ************************************************************************* //

@@ -1,0 +1,65 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+L       1e-3;
+Ly      5e-4;
+dz      1e-5;
+nx      100;
+ny      240;
+
+convertToMeters 1;
+
+vertices
+(
+    (0  0   0)   ($L 0   0)   ($L $Ly 0)   (0 $Ly 0)
+    (0  0   $dz) ($L 0   $dz) ($L $Ly $dz) (0 $Ly $dz)
+);
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) ($nx $ny 1) simpleGrading (1 1 1)
+);
+
+boundary
+(
+    bottom
+    {
+        type wall;
+        faces ((0 1 5 4));
+    }
+    top
+    {
+        type wall;
+        faces ((3 7 6 2));
+    }
+    left
+    {
+        type wall;
+        faces ((0 4 7 3));
+    }
+    right
+    {
+        type wall;
+        faces ((1 2 6 5));
+    }
+    frontAndBack
+    {
+        type empty;
+        faces ((0 3 2 1) (4 5 6 7));
+    }
+);
+
+// ************************************************************************* //

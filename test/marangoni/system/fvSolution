@@ -7,7 +7,6 @@
 \*---------------------------------------------------------------------------*/
 FoamFile
 {
-    version     2.0;
     format      ascii;
     class       dictionary;
     location    "system";
@@ -20,7 +19,7 @@ solvers
     p_rgh
     {
         solver          GAMG;
-        tolerance       1e-06;
+        tolerance       1e-10;
         relTol          0;
         smoother        DIC;
     }
@@ -28,6 +27,13 @@ solvers
     p_rghFinal
     {
         $p_rgh;
+    }
+
+    "U.*"
+    {
+        solver          PBiCGStab;
+        preconditioner  DILU;
+        tolerance       1e-12;
         relTol          0;
     }
 
@@ -38,30 +44,27 @@ solvers
         tolerance       1e-15;
         relTol          0;
         minIter         1;
-        maxIter         20;
+        maxIter         50;
     }
 }
 
 PIMPLE
 {
-    momentumPredictor no;
-    nOuterCorrectors 1;
-    nCorrectors     1;
+    momentumPredictor   yes;
+    nOuterCorrectors    1;
+    nCorrectors         3;
     nNonOrthogonalCorrectors 0;
-    pRefCell        0;
-    pRefValue       0;
-
-
+    pRefCell            0;
+    pRefValue           0;
     nThermoCorrectors   20;
     thermoTolerance     1e-8;
-    explicitSolve       true;
 }
 
 relaxationFactors
 {
     equations
     {
-        ".*"   1;
+        ".*"            1;
     }
 }
 
