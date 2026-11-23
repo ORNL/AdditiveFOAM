@@ -67,7 +67,9 @@ Description
 
 #include "additiveFoamInfo.H"
 #include "movingHeatSources.H"
-#include "thermo/metalThermo.H"
+#include "solidLiquidThermo.H"
+#include "thermo/sensibleEnergy.H"
+#include "phaseChangeSolver.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -109,6 +111,8 @@ int main(int argc, char *argv[])
         runTime++;
 
         Info<< "Time = " << runTime.name() << nl << endl;
+
+        #include "solutionControls.H"
 
         while (pimple.loop())
         {

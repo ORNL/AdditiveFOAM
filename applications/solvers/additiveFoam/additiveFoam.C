@@ -59,12 +59,13 @@ Description
 #include "Polynomial.H"
 
 #include "EulerDdtScheme.H"
-#include "CrankNicolsonDdtScheme.H"
 
 #include "additiveFoamInfo.H"
 #include "movingHeatSources.H"
 #include "thermoPath.H"
-#include "interpolateXY.H"
+#include "solidLiquidThermo.H"
+#include "phaseChangeSolver.H"
+#include "thermo/sensibleEnergy.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -87,7 +88,7 @@ int main(int argc, char *argv[])
 
     // Initialize time-stepping controls
     scalar DiNum = 0.0;
-    scalar alphaCoNum = 0.0;
+    scalar phaseChangeCoNum = 0.0;
     movingHeatSources sources(mesh);
 
     Info<< "\nStarting time loop\n" << endl;
@@ -104,18 +105,9 @@ int main(int argc, char *argv[])
 
         if (mesh.topoChanged())
         {
-            // Temperature is authoritative after topology changes. A
-            // conservative scheme should consider enthalpy as authoritative.
-            forAll(mesh.cells(), cellI)
-            {
-                scalar alpha1_ =
-                    interpolateXY(T[cellI], thermo.x(), thermo.y());
-                alpha1[cellI] = min(max(alpha1_, 0.0), 1.0);
-            }
+            phaseChange.setFromEnthalpy(rhoH + rho*Lf*(1 - alphaSolid), sensible);
 
-            alpha1.correctBoundaryConditions();
-
-            #include "updateProperties.H"
+            #include "thermo/updateProperties.H"
         }
 
         runTime++;
@@ -137,7 +129,9 @@ int main(int argc, char *argv[])
 
         #include "thermo/TEqn.H"
 
-        #include "updateProperties.H"
+        // Powder above the solidus has consolidated
+        alphaPowder *= pos0(solidus - T);
+        alphaPowder.correctBoundaryConditions();
 
         runTime.write();
 

@@ -3,8 +3,8 @@
 const volScalarField D
 (
     "D",
-    nu*(180.0/sqr(DAS))*pow(min(alpha1, 0.95), 2.0)
-  / pow(1.0 - min(alpha1, 0.95), 3.0)
+    nu*(180.0/sqr(DAS))*pow(min(alphaSolid, 0.95), 2.0)
+  / pow(1.0 - min(alphaSolid, 0.95), 3.0)
 );
 
 fvVectorMatrix UEqn

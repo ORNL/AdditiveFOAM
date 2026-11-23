@@ -162,6 +162,9 @@ public:
 
         //- Derivative of the solid fraction with temperature at T
         scalar dAlphadT(const scalar T) const;
+
+        //- Solid fraction drop of an isothermal step within tol of T
+        scalar step(const scalar T, const scalar tol) const;
 };
 
 

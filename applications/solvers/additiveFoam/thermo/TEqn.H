@@ -1,119 +1,83 @@
 {
-    #include "thermo/thermoScheme.H"
+    // Energy equation in conservative enthalpy form, linearized in T
+    const dimensionedScalar rDeltaT = 1.0/runTime.deltaT();
 
-    //- solve thermodynamic coupling with the optimum approach: a Newton
-    //  linearization of the solid fraction, then projection of each cell onto
-    //  the thermodynamic path at the energy of the linearized solution
-    volScalarField dFdT
-    (
-        IOobject
-        (
-            "dFdT",
-            runTime.name(),
-            mesh
-        ),
-        mesh,
-        dimensionedScalar("dFdT", dimless/dimTemperature, 0.0)
-    );
+    tmp<volScalarField> tFluxExplicit;
 
-    volScalarField T0("T0", T);
-
-    //- store the old-time fields before the cell updates below modify them
-    T.oldTime();
-    alpha1.oldTime();
-
-    const scalar L = Lf.value();
-
-    for (int tCorr=0; tCorr < nThermoCorr; tCorr++)
+    if (explicitSolve)
     {
-        forAll(T, celli)
+        tFluxExplicit =
+            fvc::div(fvc::flux(phi, rhoH, "div(phi,T)"))
+          - fvc::laplacian(kappa, T)
+          - sources.qDot();
+    }
+
+    // Terms independent of the enthalpy state, assembled once per step
+    tmp<surfaceScalarField> tRhoCpPhi;
+    tmp<fvScalarMatrix> tTEqnStep;
+
+    if (!explicitSolve)
+    {
+        tRhoCpPhi = phi*linearInterpolate(rhoCp);
+
+        tTEqnStep =
+            fvm::div(tRhoCpPhi(), T, "div(phi,T)")
+          - fvm::laplacian(kappa, T)
+          - sources.qDot();
+    }
+
+    const bool limitT = Tmax.value() < vGreat;
+
+    phaseChange.begin(nThermoCorr, thermoTol);
+
+    while (phaseChange.loop())
+    {
+        fvScalarMatrix TEqn(T, dimPower);
+
+        if (explicitSolve)
         {
-            T0[celli] = T[celli];
-            dFdT[celli] = thermo.dAlphadT(T[celli]);
+            fv::EulerDdtScheme<scalar> euler(mesh);
+
+            TEqn =
+            (
+                euler.fvmDdt(rhoCp, T) - euler.fvcDdt(rhoCp, T)
+              + euler.fvcDdt(rhoH)
+              + tFluxExplicit()
+             ==
+                phaseChange.latentSource(true)
+            );
         }
-        T0.correctBoundaryConditions();
-        dFdT.correctBoundaryConditions();
-
-        const volScalarField alpha10("alpha10", alpha1);
-
-        //- optional implicit limiting of temperature field
-        volScalarField A
-        (
-            "A",
-            dimensionedScalar(rho.dimensions()*Cp.dimensions(), 1e15)
-           *pos(T - Tmax)
-        );
-
-        //- solve the energy equation
-        solve
-        (
-            TEqn + rDeltaT*(fvm::Sp(A, T) - A*Tmax)
-         ==
-            (
-                (ddtScheme == "Euler")
-              ? rho*Lf*fv::EulerDdtScheme<scalar>(mesh).fvcDdt(alpha1)
-              : rho*Lf*fvc::ddt(alpha1)
-            )
-          + rDeltaT*rho*Lf*(fvm::Sp(dFdT, T) - dFdT*T0)
-        );
-
-        //- put each cell on the path at the energy of the linearized solution,
-        //  Cp*(t - T*) = Lf*(alpha(t) - alpha*), whose left side minus right
-        //  side increases with t
-
-        forAll(T, celli)
+        else
         {
-            const scalar Tstar = T[celli];
-            const scalar c = Cp[celli]/L;
-            const scalar alphaStar =
-                alpha10[celli] + dFdT[celli]*(Tstar - T0[celli]);
-
-            auto f = [&](const scalar t)
-            {
-                return c*(t - Tstar) - (thermo.alpha(t) - alphaStar);
-            };
-
-            scalar lo = min(T0[celli], Tstar);
-            scalar hi = max(T0[celli], Tstar);
-            scalar span = max(hi - lo, scalar(1));
-            while (f(lo) > 0) { lo -= span; span *= 2; }
-            span = max(hi - lo, scalar(1));
-            while (f(hi) < 0) { hi += span; span *= 2; }
-
-            scalar t = Tstar;
-            for (label it = 0; it < 60; it++)
-            {
-                const scalar g = f(t);
-                if (g > 0) { hi = t; } else { lo = t; }
-                if (hi - lo < 1e-13*max(t, scalar(1))) { break; }
-                const scalar tn = t - g/(c - thermo.dAlphadT(t));
-                t = (tn > lo && tn < hi) ? tn : 0.5*(lo + hi);
-            }
-
-            //- on an isothermal step of the path the solid fraction follows
-            //  from the energy, within the step
-            const scalar eps = 1e-6*max(t, scalar(1));
-            T[celli] = t;
-            alpha1[celli] = min
+            TEqn =
             (
-                max(alphaStar + c*(t - Tstar), thermo.alpha(t + eps)),
-                thermo.alpha(t - eps)
+                fvm::ddt(rhoCp, T) - fvc::ddt(rhoCp, T) + fvc::ddt(rhoH)
+              + tTEqnStep()
+              - fvc::div(tRhoCpPhi(), T, "div(phi,T)")
+              + fvc::div(fvc::flux(phi, rhoH, "div(phi,T)"))
+             ==
+                phaseChange.latentSource()
             );
         }
 
-        T.correctBoundaryConditions();
-        alpha1.correctBoundaryConditions();
-
-        //- check convergence: largest change of the solid fraction in a cell
-        const scalar residual =
-            gMax(mag(alpha1.internalField() - alpha10.internalField())());
-
-        Info<< "Thermo: iteration " << tCorr
-            << " residual: " << residual << endl;
-
-        if ((residual < thermoTol) && (tCorr > 0))
+        // Optional implicit limit of the temperature
+        if (limitT)
         {
-            break;
+            const volScalarField A
+            (
+                "A",
+                dimensionedScalar(rhoCp.dimensions(), 1e15)*pos(T - Tmax)
+            );
+
+            TEqn += rDeltaT*(fvm::Sp(A, T) - A*Tmax);
         }
+
+        TEqn.solve();
+
+        phaseChange.project(sensible);
+
+        #include "thermo/updateEnthalpy.H"
     }
+
+    #include "thermo/updateProperties.H"
 }

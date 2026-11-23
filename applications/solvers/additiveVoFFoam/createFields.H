@@ -49,7 +49,7 @@ surfaceScalarField nHatf
 //- Clipped metal fraction
 volScalarField alpha1c("alpha1c", min(max(alpha1, scalar(0)), scalar(1)));
 
-//- Solid volume fraction of the cell, on the phase-change path
+//- Solid volume fraction
 volScalarField alphaSolid
 (
     IOobject
@@ -66,11 +66,13 @@ volScalarField alphaSolid
 
 forAll(alphaSolid, celli)
 {
-    alphaSolid[celli] = alpha1c[celli]*metal.fs(T[celli]);
+    alphaSolid[celli] = alpha1c[celli]*thermo.fs(T[celli]);
 }
 alphaSolid.correctBoundaryConditions();
 
-//- Volume fraction of the cell occupied by metal that has been liquid
+phaseChangeSolver phaseChange(T, alphaSolid, path, rho1*Lf, &alpha1c);
+
+//- Volume fraction of metal that has been liquid
 volScalarField alphaMelted
 (
     IOobject
@@ -210,8 +212,7 @@ autoPtr<surfaceVectorField> Uf;
 
 tmp<volScalarField> rAU;
 
-//- Phase heat capacities and sensible enthalpies, mixture heat capacity,
-//  enthalpy, conductivity and convected enthalpy flux
+//- Thermal properties and enthalpy flux
 volScalarField Cp1
 (
     IOobject("Cp1", runTime.name(), mesh),
@@ -267,6 +268,17 @@ surfaceScalarField rhoHPhi
     mesh,
     dimensionedScalar(dimPower, 0)
 );
+
+const sensibleEnergy sensible
+{
+    alpha1c.primitiveField(),
+    rhoCp.primitiveField(),
+    rhoH.primitiveField(),
+    thermo,
+    CpGas,
+    rho1.value(),
+    rho2.value()
+};
 
 #include "thermo/updateProperties.H"
 rhoCp.oldTime();

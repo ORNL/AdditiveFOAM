@@ -2,6 +2,9 @@
 
 ## Features
 
+- `additiveFoam` solves the energy equation in conservative enthalpy form, as
+  `additiveVoFFoam` does, including across mesh changes.
+- Both solvers share the `phaseChangeSolver` and `solidLiquidThermo` classes.
 - Added `additiveVoFFoam`, a transient heat transfer and fluid flow solver
   with a volume of fluid metal-gas free surface for resolved powder-bed and
   melt-pool simulations. It includes surface tension with Marangoni stress,
@@ -16,7 +19,7 @@
   boxes with sub-cell resolution from a `setFieldsDict`.
 - `additiveFoam` solves the phase change with the optimum approach: a Newton
   linearization of the solid fraction followed by projection of each cell onto
-  the `thermoPath` at its energy. It converges in fewer iterations and
+  the `thermoPath` at its enthalpy. It converges in fewer iterations and
   tolerates larger temperature changes per step.
 - `thermoPath` accepts isothermal steps, such as a eutectic plateau.
 - Added `sigma` and optional `vaporization` entries to the material
@@ -32,6 +35,8 @@
 
 ## Upgrade notes
 
+- `maxAlphaCo` of `additiveFoam` is renamed `maxPhaseChangeCo`.
+- Powder properties apply below the solidus only.
 - The moving heat source, function object and utility libraries moved from
   `applications/solvers/additiveFoam` to `src`. Library names are unchanged.
   `ADDITIVEFOAM_SRC` points to the new location.
