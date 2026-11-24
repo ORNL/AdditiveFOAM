@@ -17,6 +17,10 @@
 - `additiveVoFFoam` computes the interface curvature from height functions
   with `curvature heightFunction;` in `transportProperties` (default
   `smoothed`).
+- The surface tension `sigma` is a `Function1` of temperature, for example
+  `polynomial (a b)` for a + b T or a `table` of measured values; the
+  `dSigmadT` entry is removed. The `marangoni` boundary condition takes its
+  slope from `sigma` unless `dSigmadT` is given on the patch.
 - `additiveFoam` solves the energy equation in conservative enthalpy form, as
   `additiveVoFFoam` does, including across mesh changes.
 - Both solvers share the `phaseChangeSolver` and `solidLiquidThermo` classes.

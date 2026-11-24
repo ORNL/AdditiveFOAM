@@ -27,9 +27,10 @@ Class
     marangoniFvPatchVectorField
 
 Description
-    This boundary condition applies a Marangoni velocity condition.
-    dSigmadT can be specified on the boundary condition or read from
-    constant/transportProperties.
+    This boundary condition applies a Marangoni velocity condition. The
+    surface-tension temperature coefficient dSigmadT can be specified on the
+    boundary condition; otherwise it is the slope of the sigma Function1 of
+    temperature in constant/transportProperties at the patch temperature.
 
 SourceFiles
     marangoniFvPatchVectorField.C
@@ -41,6 +42,7 @@ SourceFiles
 
 #include "fvPatchFields.H"
 #include "transformFvPatchFields.H"
+#include "Function1.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
@@ -59,6 +61,10 @@ class marangoniFvPatchVectorField
 
         //- slope of surface tension w.r.t. temperature
         scalar dSigmadT_;
+
+        //- Surface tension as a function of temperature, used when dSigmadT
+        //  is not specified
+        autoPtr<Function1<scalar>> sigma_;
 
         //- maximum temperature used in surface tension calculation (optional)
         scalar Tmax_;

@@ -69,11 +69,19 @@ surfaceScalarField surfaceTensionForce
            /max(fvc::interpolate(band*w), dimensionedScalar(dimless, small));
     }
 
-    const volScalarField sigma
+    // Surface tension of the liquid, from the solidus up
+    const volScalarField Tsigma(max(T, solidus));
+
+    volScalarField sigma
     (
-        "sigma",
-        sigma0 + dSigmadT*(max(T, solidus) - liquidus)
+        volScalarField::New("sigma", mesh, dimForce/dimLength)
     );
+    sigma.primitiveFieldRef() = sigmaFunction->value(Tsigma.primitiveField());
+    forAll(sigma.boundaryField(), patchi)
+    {
+        sigma.boundaryFieldRef()[patchi] =
+            sigmaFunction->value(Tsigma.boundaryField()[patchi]);
+    }
 
     const volScalarField alphaLiquid(max(alpha1c - alphaSolid, scalar(0)));
     const volScalarField alpha2c(1.0 - alpha1c);

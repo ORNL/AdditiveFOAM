@@ -36,19 +36,16 @@ const dimensionedScalar Cu
     transportProperties.lookupOrDefault<scalar>("Cu", 1e10)
 );
 
-//- Surface tension at the liquidus and its temperature coefficient
-const dimensionedScalar sigma0
+//- Surface tension as a function of temperature
+const autoPtr<Function1<scalar>> sigmaFunction
 (
-    "sigma",
-    dimForce/dimLength,
-    transportProperties.lookup("sigma")
-);
-
-const dimensionedScalar dSigmadT
-(
-    "dSigmadT",
-    dimForce/dimLength/dimTemperature,
-    transportProperties.lookup<scalar>("dSigmadT")
+    Function1<scalar>::New
+    (
+        "sigma",
+        dimTemperature,
+        dimForce/dimLength,
+        transportProperties
+    )
 );
 
 //- Optional recoil pressure, 0.54*p0*exp(Lv*M/R*(1/Tvap - 1/T))

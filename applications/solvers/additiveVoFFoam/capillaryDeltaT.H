@@ -4,13 +4,9 @@
     const scalar maxCapillaryCo =
         runTime.controlDict().lookupOrDefault<scalar>("maxCapillaryCo", 1.0);
 
-    // Surface tension is largest at the solidus for a negative dSigmadT
+    // Largest surface tension of the liquid present
     const scalar sigmaMax =
-        max
-        (
-            sigma0.value(),
-            sigma0.value() + dSigmadT.value()*(solidus - liquidus).value()
-        );
+        gMax(sigmaFunction->value(max(T, solidus)().primitiveField()));
 
     const scalar dxMin = 1.0/gMax(mesh.deltaCoeffs().primitiveField());
 

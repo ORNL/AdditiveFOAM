@@ -62,25 +62,17 @@ Foam::marangoniFvPatchVectorField::marangoniFvPatchVectorField
 {
     if (!dict.readIfPresent("dSigmadT", dSigmadT_))
     {
-        const fvMesh& mesh = p.boundaryMesh().mesh();
-
-        bool found = false;
-
-        if (mesh.foundObject<IOdictionary>("transportProperties"))
-        {
-            const IOdictionary& transportProperties =
-                mesh.lookupObject<IOdictionary>("transportProperties");
-
-            found = transportProperties.readIfPresent("dSigmadT", dSigmadT_);
-        }
-
-        if (!found)
-        {
-            FatalIOErrorInFunction(dict)
-                << "Required entry dSigmadT is not specified in the boundary "
-                << "condition or in constant/transportProperties"
-                << exit(FatalIOError);
-        }
+        sigma_ =
+            Function1<scalar>::New
+            (
+                "sigma",
+                dimTemperature,
+                dimForce/dimLength,
+                p.boundaryMesh().mesh().lookupObject<IOdictionary>
+                (
+                    "transportProperties"
+                )
+            );
     }
 
     evaluate();
@@ -97,6 +89,7 @@ Foam::marangoniFvPatchVectorField::marangoniFvPatchVectorField
 :
     transformFvPatchVectorField(ptf, p, iF, mapper),
     dSigmadT_(ptf.dSigmadT_),
+    sigma_(ptf.sigma_, false),
     Tmax_(ptf.Tmax_)
 {}
 
@@ -109,6 +102,7 @@ Foam::marangoniFvPatchVectorField::marangoniFvPatchVectorField
 :
     transformFvPatchVectorField(ptf, iF),
     dSigmadT_(ptf.dSigmadT_),
+    sigma_(ptf.sigma_, false),
     Tmax_(ptf.Tmax_)
 {}
 
@@ -156,7 +150,21 @@ Foam::marangoniFvPatchVectorField::snGrad() const
 
     dimensionedScalar mu_("mu", dimDynamicViscosity, dict_.lookup("mu"));
 
-    scalar coeff_(dSigmadT_ / mu_.value());
+    // surface-tension slope at the patch temperature
+    scalarField dSigmadT(this->patch().size(), dSigmadT_);
+
+    if (sigma_.valid())
+    {
+        const scalarField Tp
+        (
+            min(T.boundaryField()[this->patch().index()], Tmax_)
+        );
+        const scalar dT = 0.5;
+
+        dSigmadT = (sigma_->value(Tp + dT) - sigma_->value(Tp - dT))/(2*dT);
+    }
+
+    const scalarField coeff_(dSigmadT/mu_.value());
 
     // calculate the surface normal gradient on the patch
     return
@@ -202,7 +210,10 @@ Foam::marangoniFvPatchVectorField::snGradTransformDiag() const
 void Foam::marangoniFvPatchVectorField::write(Ostream& os) const
 {
     transformFvPatchVectorField::write(os);
-    writeEntry(os, "dSigmadT", dSigmadT_);
+    if (!sigma_.valid())
+    {
+        writeEntry(os, "dSigmadT", dSigmadT_);
+    }
     writeEntry(os, "Tmax", Tmax_);
     writeEntry(os, "value", *this);
 }
