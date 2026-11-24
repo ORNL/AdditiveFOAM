@@ -70,6 +70,7 @@ Description
 #include "solidLiquidThermo.H"
 #include "thermo/sensibleEnergy.H"
 #include "phaseChangeSolver.H"
+#include "pU/heightFunctionCurvature.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 

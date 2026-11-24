@@ -40,10 +40,34 @@ surfaceScalarField surfaceTensionForce
         return Ks;
     };
 
-    const surfaceScalarField Kf
-    (
-        fvc::interpolate(w*smooth(smooth(K)))/fvc::interpolate(w)
-    );
+    const volScalarField Ks(smooth(smooth(K)));
+
+    surfaceScalarField Kf(fvc::interpolate(w*Ks)/fvc::interpolate(w));
+
+    if (curvature == "heightFunction")
+    {
+        const volVectorField gradAlpha1(fvc::grad(alpha1c));
+
+        volScalarField Khf("Khf", Ks);
+        volScalarField band
+        (
+            volScalarField::New("band", mesh, dimensionedScalar(dimless, 0))
+        );
+
+        heightFunctionCurvature(mesh).curvature
+        (
+            alpha1c,
+            gradAlpha1/(mag(gradAlpha1) + deltaN),
+            Ks,
+            Khf,
+            band
+        );
+
+        // Faces take the interface-weighted mean of their band cells
+        Kf =
+            fvc::interpolate(band*w*Khf)
+           /max(fvc::interpolate(band*w), dimensionedScalar(dimless, small));
+    }
 
     const volScalarField sigma
     (

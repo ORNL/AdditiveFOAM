@@ -96,3 +96,16 @@ const dimensionedScalar beta2
 );
 const Polynomial<3> CpGas(gasDict.lookup("Cp"));
 const Polynomial<3> kappaGas(gasDict.lookup("kappa"));
+
+//- Interface curvature: smoothed or heightFunction
+const word curvature
+(
+    transportProperties.lookupOrDefault<word>("curvature", "smoothed")
+);
+
+if (curvature != "smoothed" && curvature != "heightFunction")
+{
+    FatalIOErrorInFunction(transportProperties)
+        << "Unknown curvature " << curvature
+        << ", valid are smoothed and heightFunction" << exit(FatalIOError);
+}
