@@ -9,8 +9,6 @@
     if (evaporationCoeff > 0 || emissivity > 0)
     {
         const scalar sigmaSB = constant::physicoChemical::sigma.value();
-        const pointField& points = mesh.points();
-        const volVectorField gradAlpha(fvc::grad(alpha1c));
 
         scalarField& Sp = surfaceCoolingSp.primitiveFieldRef();
         scalarField& Su = surfaceCoolingSu.primitiveFieldRef();
@@ -19,17 +17,7 @@
         {
             const label celli = surfaceCells[i];
             const scalar t = T[celli];
-
-            scalar zMin = great, zMax = -great;
-            const labelList& vertices = mesh.cellPoints()[celli];
-            forAll(vertices, j)
-            {
-                zMin = min(zMin, points[vertices[j]].z());
-                zMax = max(zMax, points[vertices[j]].z());
-            }
-            const scalar cosTheta =
-                max(mag(gradAlpha[celli].z())/(mag(gradAlpha[celli]) + vSmall), 0.2);
-            const scalar area = mesh.V()[celli]/(zMax - zMin)/cosTheta;
+            const scalar area = coolingArea[i];
 
             scalar q = 0, dqdT = 0;
             if (evaporationCoeff > 0)
