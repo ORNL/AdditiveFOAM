@@ -4,9 +4,11 @@
     const surfaceScalarField rAUf("rAUf", 1.0/fvc::interpolate(UEqn.A()));
     const surfaceScalarField rAUDf("rAUDf", rAUf/(1.0 + rAUf*Df));
 
-    volVectorField HbyA(constrainHbyA(rAU()*UEqn.H(), U, p_rgh));
+    const volVectorField H(UEqn.H());
 
-    surfaceScalarField phiH("phiH", rAUf*fvc::flux(UEqn.H()));
+    volVectorField HbyA(constrainHbyA(rAU()*H, U, p_rgh));
+
+    surfaceScalarField phiH("phiH", rAUf*fvc::flux(H));
     {
         const surfaceScalarField phiHbyAc(fvc::flux(HbyA));
 
