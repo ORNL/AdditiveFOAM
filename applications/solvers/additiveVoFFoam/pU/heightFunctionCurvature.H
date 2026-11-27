@@ -37,8 +37,7 @@ Description
     stored cells of the other processors within reach of its band. Columns
     are mirrored at the bounding box of the mesh (90 degree contact angle).
 
-    The cell boxes are cached and rebuilt on a dynamic mesh; the height of a
-    column is evaluated once per stored cell and axis.
+    The height of a column is evaluated once per stored cell and axis.
 
 SourceFiles
     heightFunctionCurvature.C
@@ -71,14 +70,6 @@ private:
         //  up to 2 cells of height and a column transition up to 3 cells,
         //  plus a pure end cell
         static const label nHalf_ = 5;
-
-        // Cell boxes of the mesh
-
-            pointField cellMin_;
-
-            vectorField cellSpan_;
-
-            boundBox bounds_;
 
         // Lattice of the band
 
@@ -116,8 +107,6 @@ private:
 
 
     // Private Member Functions
-
-        void updateCellBoxes();
 
         static inline int64_t pack(const latticeIndex& k);
 

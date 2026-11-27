@@ -26,45 +26,9 @@ License
 #include "heightFunctionCurvature.H"
 #include "PstreamBuffers.H"
 #include "HashTable.H"
+#include "cellBoxes.H"
 
 // * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
-
-void Foam::heightFunctionCurvature::updateCellBoxes()
-{
-    if (cellMin_.size() == mesh_.nCells() && !mesh_.dynamic())
-    {
-        return;
-    }
-
-    const pointField& points = mesh_.points();
-    const faceList& faces = mesh_.faces();
-    const cellList& cells = mesh_.cells();
-
-    cellMin_.setSize(mesh_.nCells());
-    cellSpan_.setSize(mesh_.nCells());
-
-    forAll(cells, celli)
-    {
-        point lo(point::max), hi(point::min);
-
-        const cell& c = cells[celli];
-        forAll(c, i)
-        {
-            const face& f = faces[c[i]];
-            forAll(f, j)
-            {
-                lo = min(lo, points[f[j]]);
-                hi = max(hi, points[f[j]]);
-            }
-        }
-
-        cellMin_[celli] = lo;
-        cellSpan_[celli] = hi - lo;
-    }
-
-    bounds_ = boundBox(points, true);
-}
-
 
 namespace Foam
 {
@@ -624,7 +588,8 @@ void Foam::heightFunctionCurvature::curvature
     scalarField& kappaCells = kappa.primitiveFieldRef();
     kappaCells = fallback.primitiveField();
 
-    updateCellBoxes();
+    const cellBoxes& boxes = cellBoxes::New(mesh_);
+    const boundBox& bounds = mesh_.bounds();
 
     // Volume fraction with the pure values snapped
     const scalar tol = 1e-6;
@@ -755,7 +720,7 @@ void Foam::heightFunctionCurvature::curvature
         countTable count;
         forAll(bandList, i)
         {
-            count(bin(cellSpan_[bandList[i]][d]))++;
+            count(bin(boxes.span(bandList[i])[d]))++;
         }
         Pstream::mapCombineGather(count, plusEqOp<label>());
         Pstream::mapCombineScatter(count);
@@ -774,7 +739,7 @@ void Foam::heightFunctionCurvature::curvature
         scalar sum = 0, n = 0;
         forAll(bandList, i)
         {
-            const scalar s = cellSpan_[bandList[i]][d];
+            const scalar s = boxes.span(bandList[i])[d];
             if (bin(s) == mode)
             {
                 sum += s;
@@ -804,9 +769,9 @@ void Foam::heightFunctionCurvature::curvature
     forAll(bandList, i)
     {
         const label celli = bandList[i];
-        if (onLattice(cellSpan_[celli]))
+        if (onLattice(boxes.span(celli)))
         {
-            origin_ = min(origin_, cellMin_[celli]);
+            origin_ = min(origin_, boxes.min()[celli]);
         }
     }
     reduce(origin_, minOp<point>());
@@ -821,16 +786,16 @@ void Foam::heightFunctionCurvature::curvature
     {
         if (D[d] < 0)
         {
-            delta_[d] = bounds_.span()[d];
-            origin_[d] = bounds_.min()[d];
+            delta_[d] = bounds.span()[d];
+            origin_[d] = bounds.min()[d];
             wallLow_[d] = 0;
             wallHigh_[d] = 1;
             mirrorLow_[d] = mirrorHigh_[d] = false;
         }
         else
         {
-            const scalar lo = (bounds_.min()[d] - origin_[d])/delta_[d];
-            const scalar hi = (bounds_.max()[d] - origin_[d])/delta_[d];
+            const scalar lo = (bounds.min()[d] - origin_[d])/delta_[d];
+            const scalar hi = (bounds.max()[d] - origin_[d])/delta_[d];
             wallLow_[d] = round(lo);
             wallHigh_[d] = round(hi);
             mirrorLow_[d] = mag(lo - wallLow_[d]) < 1e-6;
@@ -852,8 +817,8 @@ void Foam::heightFunctionCurvature::curvature
             continue;
         }
 
-        const point& cMin = cellMin_[celli];
-        const vector& span = cellSpan_[celli];
+        const point& cMin = boxes.min()[celli];
+        const vector span(boxes.span(celli));
         latticeIndex k0, nk;
         bool uniform = true;
 
