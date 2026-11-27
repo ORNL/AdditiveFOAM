@@ -36,24 +36,34 @@ Description
 
     The bed is read from constant/createPowderBedDict: box is the bed, with
     the plate at its lower and the recoater at its upper face; diameter is
-    the particle size distribution.
+    the particle size distribution, given as any OpenFOAM distribution. A
+    powder specified by the percentiles D10, D50 and D90 of its volume and
+    its sieve range is entered as a cumulative table by volume (Q 3):
 
     \verbatim
-        box         (0 0 0) (1e-3 0.5e-3 60e-6);
+        box         (0 0 0) (1e-3 0.5e-3 100e-6);
 
         diameter
         {
-            type    normal;
-            Q       0;
-            min     15e-6;
-            max     45e-6;
-            mu      30e-6;
-            sigma   8e-6;
+            type    tabulatedCumulative;
+            Q       3;
+            distribution
+            (
+                (15e-6   0)     // sieve minimum
+                (22e-6  10)     // D10
+                (35e-6  50)     // D50
+                (52e-6  90)     // D90
+                (63e-6 100)     // sieve maximum
+            );
         }
 
         seed            1;
         maxRejections   1000;
     \endverbatim
+
+    A deep bed reproduces the percentiles. The recoater sweeps the larger
+    particles off a bed only a few particles deep, which is then finer than
+    the powder supplied.
 
     The particles are written to constant/powderBed as the list spheres of
     ((centre) radius), which the spheresToCell region of smoothSetFields

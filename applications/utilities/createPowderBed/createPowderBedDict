@@ -15,17 +15,21 @@ FoamFile
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 
 // Bed: plate at the lower face, recoater at the upper face
-box             (0 0 0) (1e-3 0.5e-3 60e-6);
+box             (0 0 0) (1e-3 0.5e-3 100e-6);
 
-// Particle size distribution
+// Particle size distribution: percentiles of the powder volume (Q 3)
 diameter
 {
-    type    normal;
-    Q       0;
-    min     15e-6;
-    max     45e-6;
-    mu      30e-6;
-    sigma   8e-6;
+    type    tabulatedCumulative;
+    Q       3;
+    distribution
+    (
+        (15e-6   0)     // sieve minimum
+        (22e-6  10)     // D10
+        (35e-6  50)     // D50
+        (52e-6  90)     // D90
+        (63e-6 100)     // sieve maximum
+    );
 }
 
 seed            1;
