@@ -13,12 +13,9 @@ surfaceScalarField surfaceTensionForce
         alpha1a = 0.5*fvc::average(alpha1a) + 0.5*alpha1a;
         alpha1a.correctBoundaryConditions();
     }
-    const volScalarField alpha2a(1 - alpha1a);
-
     const surfaceVectorField gradAlphaf
     (
-        fvc::interpolate(alpha2a)*fvc::interpolate(fvc::grad(alpha1a, "nHat"))
-      - fvc::interpolate(alpha1a)*fvc::interpolate(fvc::grad(alpha2a, "nHat"))
+        fvc::interpolate(fvc::grad(alpha1a, "nHat"))
     );
 
     const surfaceVectorField nHatf(gradAlphaf/(mag(gradAlphaf) + deltaN));
@@ -29,12 +26,14 @@ surfaceScalarField surfaceTensionForce
     const volScalarField w(sqrt(alpha1c*(1.0 - alpha1c) + 0.001));
     const volScalarField wInterface(2.0*sqrt(alpha1c*(1.0 - alpha1c)));
 
+    const volScalarField wAverage(fvc::average(w));
+
     auto smooth = [&](const volScalarField& K)
     {
         volScalarField Ks
         (
             wInterface*K
-          + (1.0 - wInterface)*fvc::average(w*K)/fvc::average(w)
+          + (1.0 - wInterface)*fvc::average(w*K)/wAverage
         );
         Ks.correctBoundaryConditions();
         return Ks;
@@ -44,10 +43,10 @@ surfaceScalarField surfaceTensionForce
 
     surfaceScalarField Kf(fvc::interpolate(w*Ks)/fvc::interpolate(w));
 
+    const volVectorField gradAlpha1(fvc::grad(alpha1c));
+
     if (curvature == "heightFunction")
     {
-        const volVectorField gradAlpha1(fvc::grad(alpha1c));
-
         volScalarField Khf("Khf", Ks);
         volScalarField band
         (
@@ -129,9 +128,5 @@ surfaceScalarField surfaceTensionForce
         (
             (gradSigmaf - (gradSigmaf & nHatf)*nHatf) & mesh.Sf()/mesh.magSf()
         )
-       *fvc::interpolate(alpha1c)
-       *(
-            mag(fvc::interpolate(fvc::grad(alpha1c)))
-          + mag(fvc::interpolate(fvc::grad(alpha2c)))
-        );
+       *fvc::interpolate(alpha1c)*2*mag(fvc::interpolate(gradAlpha1));
 }
