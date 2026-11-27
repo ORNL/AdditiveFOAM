@@ -101,6 +101,12 @@ int main(int argc, char *argv[])
 
         sources.update();
 
+        // The mesh refiner is slow without the stored cell points
+        if (mesh.dynamic())
+        {
+            mesh.cellPoints();
+        }
+
         mesh.update();
 
         if (mesh.topoChanged())

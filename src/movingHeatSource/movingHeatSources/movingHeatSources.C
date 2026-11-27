@@ -27,6 +27,7 @@ License
 
 #include "movingHeatSources.H"
 #include "fvcGrad.H"
+#include "cellBoxes.H"
 
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
@@ -171,45 +172,31 @@ Foam::labelList Foam::movingHeatSources::surfaceCells
     const volScalarField& alpha
 ) const
 {
-    // Columns are identified by their cell-center (x, y) on a 1 nm grid
-    auto column = [](const point& c)
-    {
-        return labelPair(round(c.x()*1e9), round(c.y()*1e9));
-    };
-
-    typedef HashTable<scalar, labelPair, labelPair::Hash<>> columnHeights;
-
-    columnHeights zTop;
-    HashTable<label, labelPair, labelPair::Hash<>> topCell;
-
+    const cellBoxes& boxes = cellBoxes::New(mesh_);
+    const labelList& column = boxes.column();
     const volVectorField& C = mesh_.C();
+
+    // Height of the uppermost metal cell of each column
+    scalarField zTop(boxes.nColumns(), -vGreat);
 
     forAll(alpha, celli)
     {
         if (alpha[celli] > 0.5)
         {
-            const labelPair key(column(C[celli]));
-            const scalar z = C[celli].z();
-
-            auto iter = zTop.find(key);
-            if (iter == zTop.end() || z > iter())
-            {
-                zTop.set(key, z);
-                topCell.set(key, celli);
-            }
+            zTop[column[celli]] = max(zTop[column[celli]], C[celli].z());
         }
     }
 
-    columnHeights zTopGlobal(zTop);
-    Pstream::mapCombineGather(zTopGlobal, maxEqOp<scalar>());
-    Pstream::mapCombineScatter(zTopGlobal);
+    Pstream::listCombineGather(zTop, maxEqOp<scalar>());
+    Pstream::listCombineScatter(zTop);
 
-    DynamicList<label> cells(topCell.size());
-    forAllConstIter(columnHeights, zTop, iter)
+    DynamicList<label> cells(zTop.size());
+
+    forAll(alpha, celli)
     {
-        if (iter() == zTopGlobal[iter.key()])
+        if (alpha[celli] > 0.5 && C[celli].z() == zTop[column[celli]])
         {
-            cells.append(topCell[iter.key()]);
+            cells.append(celli);
         }
     }
 

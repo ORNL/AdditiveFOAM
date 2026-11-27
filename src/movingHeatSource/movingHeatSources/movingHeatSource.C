@@ -24,7 +24,7 @@ License
 
 #include "movingHeatSource.H"
 #include "fvc.H"
-#include "hexMatcher.H"
+#include "cellBoxes.H"
 #include "treeBoundBox.H"
 
 Foam::movingHeatSource::movingHeatSource
@@ -128,26 +128,19 @@ Foam::tmp<Foam::volScalarField> Foam::movingHeatSource::qDot() const
         position + bounds.min(),
         position + bounds.max()
     );
-    const pointField& points = mesh_.points();
-    hexMatcher hex;
+    const cellBoxes& boxes = cellBoxes::New(mesh_);
+    const PackedBoolList& hex = boxes.hex();
 
     forAll(mesh_.cells(), celli)
     {
-        treeBoundBox cellBounds(point::max, point::min);
-        const labelList& vertices = mesh_.cellPoints()[celli];
-
-        forAll(vertices, i)
-        {
-            cellBounds.min() = min(cellBounds.min(), points[vertices[i]]);
-            cellBounds.max() = max(cellBounds.max(), points[vertices[i]]);
-        }
+        const treeBoundBox cellBounds(boxes.min()[celli], boxes.max()[celli]);
 
         if (!cellBounds.overlaps(currentBounds))
         {
             continue;
         }
 
-        if (!hex.isA(mesh_, celli))
+        if (!hex[celli])
         {
             weights[celli] =
                 heatSource_->weight(mesh_.cellCentres()[celli] - position);
@@ -243,7 +236,7 @@ Foam::tmp<Foam::volScalarField> Foam::movingHeatSource::qDot
     volScalarField& qDot = tqDot.ref();
 
     const vector position = beam_.position();
-    const pointField& points = mesh_.points();
+    const cellBoxes& boxes = cellBoxes::New(mesh_);
 
     scalarField weights(surfaceCells.size());
     scalarField heights(surfaceCells.size());
@@ -256,15 +249,7 @@ Foam::tmp<Foam::volScalarField> Foam::movingHeatSource::qDot
 
         weights[i] = heatSource_->weight(vector(r.x(), r.y(), 0));
 
-        scalar zMin = great;
-        scalar zMax = -great;
-        const labelList& vertices = mesh_.cellPoints()[celli];
-        forAll(vertices, j)
-        {
-            zMin = min(zMin, points[vertices[j]].z());
-            zMax = max(zMax, points[vertices[j]].z());
-        }
-        heights[i] = zMax - zMin;
+        heights[i] = boxes.span(celli).z();
 
         sumWeights += weights[i]*mesh_.V()[celli]/heights[i];
     }

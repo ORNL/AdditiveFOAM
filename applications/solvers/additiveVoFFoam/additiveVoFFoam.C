@@ -72,6 +72,7 @@ Description
 #include "thermo/sensibleEnergy.H"
 #include "phaseChangeSolver.H"
 #include "Function1.H"
+#include "cellBoxes.H"
 #include "pU/heightFunctionCurvature.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //

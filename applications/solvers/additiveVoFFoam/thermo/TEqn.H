@@ -32,27 +32,20 @@
 
     if (evaporationCoeff > 0 || emissivity > 0)
     {
-        const pointField& points = mesh.points();
+        const cellBoxes& boxes = cellBoxes::New(mesh);
         const volVectorField gradAlpha(fvc::grad(alpha1c));
 
         forAll(surfaceCells, i)
         {
             const label celli = surfaceCells[i];
 
-            scalar zMin = great, zMax = -great;
-            const labelList& vertices = mesh.cellPoints()[celli];
-            forAll(vertices, j)
-            {
-                zMin = min(zMin, points[vertices[j]].z());
-                zMax = max(zMax, points[vertices[j]].z());
-            }
             const scalar cosTheta =
                 max
                 (
                     mag(gradAlpha[celli].z())/(mag(gradAlpha[celli]) + vSmall),
                     0.2
                 );
-            coolingArea[i] = mesh.V()[celli]/(zMax - zMin)/cosTheta;
+            coolingArea[i] = mesh.V()[celli]/boxes.span(celli).z()/cosTheta;
         }
     }
 
