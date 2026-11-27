@@ -1,4 +1,4 @@
-//- Phase properties and sensible enthalpy at the current temperature
+//- Heat capacities and sensible enthalpy at the current temperature
 {
     const scalar r1 = rho1.value();
     const scalar r2 = rho2.value();
@@ -13,8 +13,7 @@
         scalar& cp2,
         scalar& hh1,
         scalar& hh2,
-        scalar& rcp,
-        scalar& k
+        scalar& rcp
     )
     {
         // Clipped metal fraction
@@ -29,7 +28,6 @@
         hh1 = thermo.h(t);
         hh2 = CpGas.integral(Ts, t);
         rcp = ac*r1*cp1 + (1 - ac)*r2*cp2;
-        k = ac*thermo.kappa(t, f) + (1 - ac)*kappaGas.value(t);
     };
 
     // primitiveFieldRef() keeps the old-time fields
@@ -38,7 +36,6 @@
     scalarField& h1Cells = h1.primitiveFieldRef();
     scalarField& h2Cells = h2.primitiveFieldRef();
     scalarField& rhoCpCells = rhoCp.primitiveFieldRef();
-    scalarField& kappaCells = kappa.primitiveFieldRef();
 
     forAll(T, celli)
     {
@@ -46,7 +43,7 @@
         (
             alpha1[celli], alphaSolid[celli], T[celli],
             Cp1Cells[celli], Cp2Cells[celli], h1Cells[celli], h2Cells[celli],
-            rhoCpCells[celli], kappaCells[celli]
+            rhoCpCells[celli]
         );
     }
 
@@ -65,8 +62,7 @@
                 Cp2.boundaryFieldRef()[patchi][facei],
                 h1.boundaryFieldRef()[patchi][facei],
                 h2.boundaryFieldRef()[patchi][facei],
-                rhoCp.boundaryFieldRef()[patchi][facei],
-                kappa.boundaryFieldRef()[patchi][facei]
+                rhoCp.boundaryFieldRef()[patchi][facei]
             );
         }
     }

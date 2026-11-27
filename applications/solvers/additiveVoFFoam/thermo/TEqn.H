@@ -19,6 +19,7 @@
     alphaSolid.correctBoundaryConditions();
 
     #include "thermo/updateProperties.H"
+    #include "thermo/updateConductivity.H"
 
     // Energy equation in conservative enthalpy form, linearized in T
     phaseChange.begin(nThermoCorr, thermoTol);
@@ -55,39 +56,45 @@
         }
     }
 
+    // Heat-capacity flux, convection and conduction at the start of the step
+    const surfaceScalarField rhoCpPhi
+    (
+        "rhoCpPhi",
+        rho1*alphaPhi1*linearInterpolate(Cp1)
+      + rho2*alphaPhi2*linearInterpolate(Cp2)
+    );
+
+    // Upwind in both convection terms: their high-order parts cancel
+    const fv::gaussConvectionScheme<scalar> upwindCp
+    (
+        mesh,
+        rhoCpPhi,
+        tmp<surfaceInterpolationScheme<scalar>>
+        (
+            new upwind<scalar>(mesh, rhoCpPhi)
+        )
+    );
+
+    const fvScalarMatrix TEqnStep
+    (
+        upwindCp.fvmDiv(rhoCpPhi, T)
+      - fvm::laplacian(kappa, T)
+      - sources.qDot()
+    );
+
     while (phaseChange.loop())
     {
         #include "thermo/surfaceCooling.H"
-
-        const surfaceScalarField rhoCpPhi
-        (
-            "rhoCpPhi",
-            rho1*alphaPhi1*linearInterpolate(Cp1)
-          + rho2*alphaPhi2*linearInterpolate(Cp2)
-        );
-
-        // Upwind in both convection terms: their high-order parts cancel
-        const fv::gaussConvectionScheme<scalar> upwindCp
-        (
-            mesh,
-            rhoCpPhi,
-            tmp<surfaceInterpolationScheme<scalar>>
-            (
-                new upwind<scalar>(mesh, rhoCpPhi)
-            )
-        );
 
         fvScalarMatrix TEqn
         (
             fvm::ddt(rhoCp, T)
           - fvc::ddt(rhoCp, T) + fvc::ddt(rhoH)
-          + upwindCp.fvmDiv(rhoCpPhi, T)
+          + TEqnStep
           - upwindCp.fvcDiv(rhoCpPhi, T)
           + fvc::div(rhoHPhi)
-          - fvm::laplacian(kappa, T)
          ==
-            sources.qDot()
-          + phaseChange.latentSource()
+            phaseChange.latentSource()
           - surfaceCoolingSu
           - fvm::Sp(surfaceCoolingSp, T)
         );

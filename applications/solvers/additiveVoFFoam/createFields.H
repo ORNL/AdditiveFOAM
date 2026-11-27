@@ -313,6 +313,7 @@ volScalarField surfaceCoolingSu
 scalar evaporationPower = 0, radiationPower = 0, surfaceArea = 0;
 
 #include "thermo/updateProperties.H"
+#include "thermo/updateConductivity.H"
 rhoCp.oldTime();
 rhoH.oldTime();
 
