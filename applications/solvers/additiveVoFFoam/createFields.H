@@ -196,6 +196,36 @@ autoPtr<surfaceVectorField> Uf;
 
 tmp<volScalarField> rAU;
 
+//- fvc::reconstruct with the face-area tensor inverted once on a static mesh
+autoPtr<surfaceVectorField> SfHatPtr;
+tensorField reconstructInverse;
+
+auto reconstruct = [&](const tmp<surfaceScalarField>& tssf)
+{
+    if (!SfHatPtr.valid() || mesh.dynamic())
+    {
+        SfHatPtr.reset(new surfaceVectorField(mesh.Sf()/mesh.magSf()));
+        reconstructInverse =
+            inv(fvc::surfaceSum(SfHatPtr()*mesh.Sf())().primitiveField());
+    }
+
+    tmp<volVectorField> tvf
+    (
+        volVectorField::New
+        (
+            "reconstruct(" + tssf().name() + ')',
+            mesh,
+            dimensionedVector(tssf().dimensions()/dimArea, Zero),
+            extrapolatedCalculatedFvPatchField<vector>::typeName
+        )
+    );
+    tvf.ref().primitiveFieldRef() =
+        reconstructInverse
+      & fvc::surfaceSum(SfHatPtr()*tssf())().primitiveField();
+    tvf.ref().correctBoundaryConditions();
+    return tvf;
+};
+
 //- Thermal properties and enthalpy flux
 volScalarField Cp1
 (

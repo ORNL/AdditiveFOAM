@@ -69,8 +69,8 @@
             U =
             (
                 HbyA
-              + rAU()*D*fvc::reconstruct(phi)
-              + fvc::reconstruct(rAUf*((phig + p_rghEqn.flux())/rAUDf - Df*phi))
+              + rAU()*D*reconstruct(phi)
+              + reconstruct(rAUf*((phig + p_rghEqn.flux())/rAUDf - Df*phi))
             )/(1 + rAU()*D);
 
             U.correctBoundaryConditions();

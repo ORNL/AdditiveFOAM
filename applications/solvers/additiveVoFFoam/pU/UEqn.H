@@ -43,7 +43,7 @@ if (pimple.momentumPredictor())
     (
         UEqn + fvm::Sp(D, U)
      ==
-        UEqn.A()*fvc::reconstruct
+        UEqn.A()*reconstruct
         (
             (
                 (
@@ -54,6 +54,6 @@ if (pimple.momentumPredictor())
               - Df*phi
             )/fvc::interpolate(UEqn.A())
         )
-      + D*fvc::reconstruct(phi)
+      + D*reconstruct(phi)
     );
 }

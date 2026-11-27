@@ -52,6 +52,7 @@ Description
 #include "fvcGrad.H"
 #include "fvcMeshPhi.H"
 #include "fvcReconstruct.H"
+#include "extrapolatedCalculatedFvPatchFields.H"
 #include "fvcSnGrad.H"
 #include "fvcSurfaceIntegrate.H"
 #include "constrainPressure.H"
