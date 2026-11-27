@@ -3,5 +3,6 @@ graph/graph.C
 thermoPath/thermoPath.C
 phaseChangeSolver/phaseChangeSolver.C
 cellBoxes/cellBoxes.C
+interfaceLattice/interfaceLattice.C
 
 LIB = $(FOAM_USER_LIBBIN)/libadditiveFoamUtilities

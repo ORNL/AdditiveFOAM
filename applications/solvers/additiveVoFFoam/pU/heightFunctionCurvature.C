@@ -30,160 +30,6 @@ License
 
 // * * * * * * * * * * * * * Private Member Functions  * * * * * * * * * * * //
 
-namespace Foam
-{
-    //- First slot of a packed lattice index in a table of mask + 1 slots
-    inline uint64_t firstSlot(const int64_t key, const uint64_t mask)
-    {
-        uint64_t h = uint64_t(key);
-        h ^= h >> 33;
-        h *= 0xff51afd7ed558ccdULL;
-        h ^= h >> 33;
-        return h & mask;
-    }
-}
-
-
-inline int64_t Foam::heightFunctionCurvature::pack(const latticeIndex& k)
-{
-    const int64_t offset = int64_t(1) << 20;
-
-    return
-        ((int64_t(k[0]) + offset) << 42)
-      | ((int64_t(k[1]) + offset) << 21)
-      | (int64_t(k[2]) + offset);
-}
-
-
-void Foam::heightFunctionCurvature::resetTable(const label n)
-{
-    label size = 1024;
-    while (size < 2*n)
-    {
-        size *= 2;
-    }
-
-    if (slotKey_.size() != size)
-    {
-        slotKey_.setSize(size);
-        slotValue_.setSize(size);
-    }
-    slotKey_ = int64_t(-1);
-
-    keys_.clear();
-    f_.clear();
-    uniform_.clear();
-}
-
-
-inline Foam::label Foam::heightFunctionCurvature::findPacked
-(
-    const int64_t key
-) const
-{
-    const uint64_t mask = slotKey_.size() - 1;
-
-    for (uint64_t slot = firstSlot(key, mask); ; slot = (slot + 1) & mask)
-    {
-        if (slotKey_[slot] == key)
-        {
-            return slotValue_[slot];
-        }
-        if (slotKey_[slot] == -1)
-        {
-            return -1;
-        }
-    }
-}
-
-
-Foam::label Foam::heightFunctionCurvature::insert
-(
-    const latticeIndex& k,
-    const scalar f,
-    const bool uniform
-)
-{
-    // Keep the table at most half full
-    if (2*(keys_.size() + 1) > slotKey_.size())
-    {
-        const List<latticeIndex> keys(keys_);
-        slotKey_.setSize(2*slotKey_.size());
-        slotValue_.setSize(slotKey_.size());
-        slotKey_ = int64_t(-1);
-
-        const uint64_t mask = slotKey_.size() - 1;
-        forAll(keys, i)
-        {
-            const int64_t key = pack(keys[i]);
-            uint64_t slot = firstSlot(key, mask);
-            while (slotKey_[slot] != -1)
-            {
-                slot = (slot + 1) & mask;
-            }
-            slotKey_[slot] = key;
-            slotValue_[slot] = i;
-        }
-    }
-
-    const int64_t key = pack(k);
-    const uint64_t mask = slotKey_.size() - 1;
-
-    uint64_t slot = firstSlot(key, mask);
-    while (slotKey_[slot] != -1)
-    {
-        if (slotKey_[slot] == key)
-        {
-            return slotValue_[slot];
-        }
-        slot = (slot + 1) & mask;
-    }
-
-    slotKey_[slot] = key;
-    slotValue_[slot] = keys_.size();
-    keys_.append(k);
-    f_.append(f);
-    uniform_.append(uniform);
-
-    return keys_.size() - 1;
-}
-
-
-Foam::label Foam::heightFunctionCurvature::find(latticeIndex k) const
-{
-    const Vector<label>& D = mesh_.solutionD();
-
-    for (direction d = 0; d < 3; ++d)
-    {
-        if (D[d] < 0)
-        {
-            k[d] = 0;
-        }
-        else if (k[d] < wallLow_[d] && mirrorLow_[d])
-        {
-            k[d] = 2*wallLow_[d] - 1 - k[d];
-        }
-        else if (k[d] >= wallHigh_[d] && mirrorHigh_[d])
-        {
-            k[d] = 2*wallHigh_[d] - 1 - k[d];
-        }
-    }
-
-    return findPacked(pack(k));
-}
-
-
-Foam::point Foam::heightFunctionCurvature::center(const latticeIndex& k) const
-{
-    return point
-    (
-        origin_.x() + (k[0] + 0.5)*delta_.x(),
-        origin_.y() + (k[1] + 0.5)*delta_.y(),
-        origin_.z() + (k[2] + 0.5)*delta_.z()
-    );
-}
-
-
 bool Foam::heightFunctionCurvature::column
 (
     const latticeIndex& k,
@@ -192,9 +38,9 @@ bool Foam::heightFunctionCurvature::column
     label& orientation
 ) const
 {
-    const label i0 = find(k);
+    const label i0 = lattice_.find(k);
 
-    if (i0 < 0 || !uniform_[i0])
+    if (i0 < 0 || !lattice_.uniform()[i0])
     {
         return false;
     }
@@ -240,25 +86,25 @@ bool Foam::heightFunctionCurvature::evaluateColumn
     // of the last stored cell
     const label n = 2*nHalf_ + 1;
     scalar v[2*nHalf_ + 1];
-    v[nHalf_] = f_[i0];
+    v[nHalf_] = lattice_.f()[i0];
 
     for (label dir = -1; dir <= 1; dir += 2)
     {
-        scalar last = f_[i0];
+        scalar last = lattice_.f()[i0];
         latticeIndex kk(k);
 
         for (label m = 1; m <= nHalf_; ++m)
         {
             kk[axis] = k[axis] + dir*m;
-            const label i = find(kk);
+            const label i = lattice_.find(kk);
 
             if (i >= 0)
             {
-                if (!uniform_[i])
+                if (!lattice_.uniform()[i])
                 {
                     return false;
                 }
-                last = f_[i];
+                last = lattice_.f()[i];
             }
             else
             {
@@ -337,7 +183,7 @@ bool Foam::heightFunctionCurvature::evaluateColumn
         }
     }
 
-    const scalar d = delta_[axis];
+    const scalar d = lattice_.delta()[axis];
 
     if (v[lo] > 0.5)
     {
@@ -384,7 +230,7 @@ bool Foam::heightFunctionCurvature::heightCurvature
     scalar dMin = vGreat;
     for (label i = 0; i < nAxes; ++i)
     {
-        dMin = min(dMin, delta_[axes[i]]);
+        dMin = min(dMin, lattice_.delta()[axes[i]]);
     }
 
     for (label ai = 0; ai < nAxes; ++ai)
@@ -434,13 +280,13 @@ bool Foam::heightFunctionCurvature::heightCurvature
             continue;
         }
 
-        const scalar d1 = delta_[t[0]];
+        const scalar d1 = lattice_.delta()[t[0]];
         const scalar hx = (h[2][1] - h[0][1])/(2*d1);
         const scalar hxx = (h[2][1] - 2*h[1][1] + h[0][1])/sqr(d1);
 
         if (nj)
         {
-            const scalar d2 = delta_[t[1]];
+            const scalar d2 = lattice_.delta()[t[1]];
             const scalar hy = (h[1][2] - h[1][0])/(2*d2);
             const scalar hyy = (h[1][2] - 2*h[1][1] + h[1][0])/sqr(d2);
             const scalar hxy =
@@ -465,94 +311,6 @@ bool Foam::heightFunctionCurvature::heightCurvature
 }
 
 
-void Foam::heightFunctionCurvature::exchange
-(
-    const UList<latticeIndex>& keys,
-    const UList<FixedList<scalar, 2>>& values,
-    const List<boundBox>& boxes,
-    List<latticeIndex>& recvKeys,
-    List<FixedList<scalar, 2>>& recvValues
-) const
-{
-    recvKeys.clear();
-    recvValues.clear();
-
-    if (!Pstream::parRun())
-    {
-        return;
-    }
-
-    // Box of the entries, to skip the processors out of reach
-    boundBox mine(boundBox::invertedBox);
-    forAll(keys, i)
-    {
-        const point c(center(keys[i]));
-        mine.min() = min(mine.min(), c);
-        mine.max() = max(mine.max(), c);
-    }
-
-    PstreamBuffers pBufs(Pstream::commsTypes::nonBlocking);
-
-    for (label proci = 0; proci < Pstream::nProcs(); ++proci)
-    {
-        const boundBox& box = boxes[proci];
-
-        if
-        (
-            proci == Pstream::myProcNo()
-         || !keys.size()
-         || box.min().x() > box.max().x()
-         || !box.overlaps(mine)
-        )
-        {
-            continue;
-        }
-
-        DynamicList<latticeIndex> sendKeys;
-        DynamicList<FixedList<scalar, 2>> sendValues;
-
-        forAll(keys, i)
-        {
-            if (box.contains(center(keys[i])))
-            {
-                sendKeys.append(keys[i]);
-                sendValues.append(values[i]);
-            }
-        }
-
-        if (sendKeys.size())
-        {
-            UOPstream os(proci, pBufs);
-            os << sendKeys << sendValues;
-        }
-    }
-
-    labelList recvSizes;
-    pBufs.finishedSends(recvSizes);
-
-    DynamicList<latticeIndex> allKeys;
-    DynamicList<FixedList<scalar, 2>> allValues;
-
-    for (label proci = 0; proci < Pstream::nProcs(); ++proci)
-    {
-        if (proci == Pstream::myProcNo() || recvSizes[proci] == 0)
-        {
-            continue;
-        }
-
-        UIPstream is(proci, pBufs);
-        const List<latticeIndex> k(is);
-        const List<FixedList<scalar, 2>> v(is);
-
-        allKeys.append(k);
-        allValues.append(v);
-    }
-
-    recvKeys.transfer(allKeys);
-    recvValues.transfer(allValues);
-}
-
-
 // * * * * * * * * * * * * * * * * Constructors  * * * * * * * * * * * * * * //
 
 Foam::heightFunctionCurvature::heightFunctionCurvature
@@ -561,12 +319,7 @@ Foam::heightFunctionCurvature::heightFunctionCurvature
 )
 :
     mesh_(mesh),
-    origin_(Zero),
-    delta_(Zero),
-    wallLow_(Zero),
-    wallHigh_(Zero),
-    mirrorLow_(false),
-    mirrorHigh_(false)
+    lattice_(mesh)
 {}
 
 
@@ -589,7 +342,6 @@ void Foam::heightFunctionCurvature::curvature
     kappaCells = fallback.primitiveField();
 
     const cellBoxes& boxes = cellBoxes::New(mesh_);
-    const boundBox& bounds = mesh_.bounds();
 
     // Volume fraction with the pure values snapped
     const scalar tol = 1e-6;
@@ -700,112 +452,15 @@ void Foam::heightFunctionCurvature::curvature
         return;
     }
 
-    // Lattice: the most common band cell size on each axis, aligned with
-    // the cells of that size; graded and coarser cells are not on it.
-    // Sizes are binned to 1e-4 relative and counted over all processors.
-    auto bin = [](const scalar s)
-    {
-        return label(round(1e4*log(s)));
-    };
-
-    delta_ = Zero;
-    for (direction d = 0; d < 3; ++d)
-    {
-        if (D[d] < 0)
-        {
-            continue;
-        }
-
-        typedef HashTable<label, label, Hash<label>> countTable;
-        countTable count;
-        forAll(bandList, i)
-        {
-            count(bin(boxes.span(bandList[i])[d]))++;
-        }
-        Pstream::mapCombineGather(count, plusEqOp<label>());
-        Pstream::mapCombineScatter(count);
-
-        label mode = labelMin, most = 0;
-        forAllConstIter(countTable, count, iter)
-        {
-            if (iter() > most || (iter() == most && iter.key() < mode))
-            {
-                most = iter();
-                mode = iter.key();
-            }
-        }
-
-        // Mean size of the cells in that bin
-        scalar sum = 0, n = 0;
-        forAll(bandList, i)
-        {
-            const scalar s = boxes.span(bandList[i])[d];
-            if (bin(s) == mode)
-            {
-                sum += s;
-                n += 1;
-            }
-        }
-        reduce(sum, sumOp<scalar>());
-        reduce(n, sumOp<scalar>());
-
-        delta_[d] = n > 0 ? sum/n : 0;
-    }
-
-    auto onLattice = [&](const vector& span)
-    {
-        for (direction d = 0; d < 3; ++d)
-        {
-            if (D[d] > 0 && mag(span[d] - delta_[d]) > 1e-3*delta_[d])
-            {
-                return false;
-            }
-        }
-        return true;
-    };
-
-    // Origin at the corner of the lattice cells of the band
-    origin_ = point::uniform(vGreat);
-    forAll(bandList, i)
-    {
-        const label celli = bandList[i];
-        if (onLattice(boxes.span(celli)))
-        {
-            origin_ = min(origin_, boxes.min()[celli]);
-        }
-    }
-    reduce(origin_, minOp<point>());
-
-    if (origin_.x() == vGreat)
+    // Lattice of the uniform band cells
+    if (!lattice_.setLattice(bandList))
     {
         return;
     }
 
-    // Walls on lattice faces mirror the columns (90 degree contact)
-    for (direction d = 0; d < 3; ++d)
-    {
-        if (D[d] < 0)
-        {
-            delta_[d] = bounds.span()[d];
-            origin_[d] = bounds.min()[d];
-            wallLow_[d] = 0;
-            wallHigh_[d] = 1;
-            mirrorLow_[d] = mirrorHigh_[d] = false;
-        }
-        else
-        {
-            const scalar lo = (bounds.min()[d] - origin_[d])/delta_[d];
-            const scalar hi = (bounds.max()[d] - origin_[d])/delta_[d];
-            wallLow_[d] = round(lo);
-            wallHigh_[d] = round(hi);
-            mirrorLow_[d] = mag(lo - wallLow_[d]) < 1e-6;
-            mirrorHigh_[d] = mag(hi - wallHigh_[d]) < 1e-6;
-        }
-    }
-
     // Store the cells by lattice index; a coarser cell covers several
     // indices and is marked non-uniform
-    resetTable(2*nStored);
+    lattice_.clear(2*nStored);
 
     labelList cellIndex(mesh_.nCells(), -1);
     point bandMin(point::uniform(vGreat)), bandMax(point::uniform(-vGreat));
@@ -819,41 +474,8 @@ void Foam::heightFunctionCurvature::curvature
 
         const point& cMin = boxes.min()[celli];
         const vector span(boxes.span(celli));
-        latticeIndex k0, nk;
-        bool uniform = true;
-
-        for (direction d = 0; d < 3; ++d)
-        {
-            if (D[d] < 0)
-            {
-                k0[d] = 0;
-                nk[d] = 1;
-            }
-            else
-            {
-                nk[d] = max(round(span[d]/delta_[d]), 1);
-                k0[d] = round((cMin[d] - origin_[d])/delta_[d]);
-                uniform = uniform && onLattice(span);
-            }
-        }
-
-        label first = -1;
-        for (label i = 0; i < nk[0]; ++i)
-        {
-            for (label j = 0; j < nk[1]; ++j)
-            {
-                for (label l = 0; l < nk[2]; ++l)
-                {
-                    const latticeIndex k({k0[0] + i, k0[1] + j, k0[2] + l});
-                    const label index = insert(k, a[celli], uniform);
-
-                    if (first < 0)
-                    {
-                        first = index;
-                    }
-                }
-            }
-        }
+        bool uniform;
+        const label first = lattice_.insert(cMin, span, a[celli], uniform);
 
         if (bandCells[celli] > 0.5)
         {
@@ -887,13 +509,13 @@ void Foam::heightFunctionCurvature::curvature
             {
                 reaches[proci] = boundBox
                 (
-                    bb.min() - (nHalf_ + 2)*delta_,
-                    bb.max() + (nHalf_ + 2)*delta_
+                    bb.min() - (nHalf_ + 2)*lattice_.delta(),
+                    bb.max() + (nHalf_ + 2)*lattice_.delta()
                 );
                 neighborhoods[proci] = boundBox
                 (
-                    bb.min() - 2*delta_,
-                    bb.max() + 2*delta_
+                    bb.min() - 2*lattice_.delta(),
+                    bb.max() + 2*lattice_.delta()
                 );
             }
         }
@@ -901,28 +523,40 @@ void Foam::heightFunctionCurvature::curvature
 
     // Band neighborhoods of the other processors
     {
-        List<FixedList<scalar, 2>> values(keys_.size());
+        List<FixedList<scalar, 2>> values(lattice_.keys().size());
         forAll(values, i)
         {
-            values[i][0] = f_[i];
-            values[i][1] = uniform_[i];
+            values[i][0] = lattice_.f()[i];
+            values[i][1] = lattice_.uniform()[i];
         }
 
         List<latticeIndex> recvKeys;
         List<FixedList<scalar, 2>> recvValues;
-        exchange(keys_, values, reaches, recvKeys, recvValues);
+        lattice_.exchange
+        (
+            lattice_.keys(),
+            values,
+            reaches,
+            recvKeys,
+            recvValues
+        );
 
         forAll(recvKeys, i)
         {
-            insert(recvKeys[i], recvValues[i][0], recvValues[i][1] > 0.5);
+            lattice_.insert
+            (
+                recvKeys[i],
+                recvValues[i][0],
+                recvValues[i][1] > 0.5
+            );
         }
     }
 
     // Heights where the columns hold one transition each
-    columnState_.setSize(3*keys_.size());
+    columnState_.setSize(3*lattice_.keys().size());
     columnState_ = 0;
-    columnS_.setSize(3*keys_.size());
-    columnOrientation_.setSize(3*keys_.size());
+    columnS_.setSize(3*lattice_.keys().size());
+    columnOrientation_.setSize(3*lattice_.keys().size());
 
     List<char> defined(mesh_.nCells(), char(0));
     label nHeight = 0, nMean = 0;
@@ -936,7 +570,7 @@ void Foam::heightFunctionCurvature::curvature
         if
         (
             cellIndex[celli] >= 0
-         && heightCurvature(keys_[cellIndex[celli]], nHat[celli], K)
+         && heightCurvature(lattice_.keys()[cellIndex[celli]], nHat[celli], K)
         )
         {
             kappaCells[celli] = K;
@@ -949,8 +583,12 @@ void Foam::heightFunctionCurvature::curvature
     // where they are defined in most of its band neighbors, including those
     // of the other processors. Per stored entry: -1 not a band cell,
     // 0 without a curvature, 1 with one.
-    List<signed char> state(keys_.size(), static_cast<signed char>(-1));
-    scalarList value(keys_.size(), scalar(0));
+    List<signed char> state
+    (
+        lattice_.keys().size(),
+        static_cast<signed char>(-1)
+    );
+    scalarList value(lattice_.keys().size(), scalar(0));
     {
         DynamicList<latticeIndex> keys;
         DynamicList<FixedList<scalar, 2>> values;
@@ -962,7 +600,7 @@ void Foam::heightFunctionCurvature::curvature
 
             if (e >= 0)
             {
-                keys.append(keys_[e]);
+                keys.append(lattice_.keys()[e]);
                 values.append
                 (
                     FixedList<scalar, 2>
@@ -981,11 +619,11 @@ void Foam::heightFunctionCurvature::curvature
 
         List<latticeIndex> recvKeys;
         List<FixedList<scalar, 2>> recvValues;
-        exchange(keys, values, neighborhoods, recvKeys, recvValues);
+        lattice_.exchange(keys, values, neighborhoods, recvKeys, recvValues);
 
         forAll(recvKeys, i)
         {
-            const label e = insert(recvKeys[i], 0, false);
+            const label e = lattice_.insert(recvKeys[i], 0, false);
 
             if (e >= state.size())
             {
@@ -1036,7 +674,7 @@ void Foam::heightFunctionCurvature::curvature
                 continue;
             }
 
-            const latticeIndex k(keys_[e0]);
+            const latticeIndex k(lattice_.keys()[e0]);
             scalar sum = 0;
             label nDefined = 0, nNeighbors = 0;
 
@@ -1053,7 +691,7 @@ void Foam::heightFunctionCurvature::curvature
                     continue;
                 }
 
-                const label e = findPacked(pack(kk));
+                const label e = lattice_.findStored(kk);
                 if (e >= 0 && state[e] >= 0)
                 {
                     ++nNeighbors;

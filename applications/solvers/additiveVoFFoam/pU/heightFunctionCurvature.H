@@ -48,7 +48,7 @@ SourceFiles
 #define heightFunctionCurvature_H
 
 #include "volFields.H"
-#include "boundBox.H"
+#include "interfaceLattice.H"
 
 namespace Foam
 {
@@ -57,7 +57,7 @@ class heightFunctionCurvature
 {
 public:
 
-    typedef FixedList<label, 3> latticeIndex;
+    typedef interfaceLattice::index latticeIndex;
 
 
 private:
@@ -71,31 +71,8 @@ private:
         //  plus a pure end cell
         static const label nHalf_ = 5;
 
-        // Lattice of the band
-
-            point origin_;
-
-            vector delta_;
-
-            Vector<label> wallLow_;
-
-            Vector<label> wallHigh_;
-
-            FixedList<bool, 3> mirrorLow_;
-
-            FixedList<bool, 3> mirrorHigh_;
-
-        // Stored cells: open-addressing table of packed lattice indices
-
-            List<int64_t> slotKey_;
-
-            labelList slotValue_;
-
-            DynamicList<latticeIndex> keys_;
-
-            DynamicList<scalar> f_;
-
-            DynamicList<char> uniform_;
+        //- Stored cells of the band and their neighborhood
+        interfaceLattice lattice_;
 
         // Column heights by stored cell and axis: 0 unknown, 1 none, 2 valid
 
@@ -107,22 +84,6 @@ private:
 
 
     // Private Member Functions
-
-        static inline int64_t pack(const latticeIndex& k);
-
-        //- Size the table for n entries and clear it
-        void resetTable(const label n);
-
-        //- Index of the stored entry with this packed key; -1 if none
-        inline label findPacked(const int64_t key) const;
-
-        //- Insert a new entry; return its index, or the existing index
-        label insert(const latticeIndex& k, const scalar f, const bool uniform);
-
-        //- Index of the stored entry at k, mirrored into the mesh; -1 if none
-        label find(latticeIndex k) const;
-
-        point center(const latticeIndex& k) const;
 
         //- Interface position along axis from the center of k and the
         //  orientation (+1 metal below, -1 metal above); false if the column
@@ -150,17 +111,6 @@ private:
             const latticeIndex& k,
             const vector& n,
             scalar& kappa
-        ) const;
-
-        //- Send the entries inside the boxes of the other processors and
-        //  return what they send
-        void exchange
-        (
-            const UList<latticeIndex>& keys,
-            const UList<FixedList<scalar, 2>>& values,
-            const List<boundBox>& boxes,
-            List<latticeIndex>& recvKeys,
-            List<FixedList<scalar, 2>>& recvValues
         ) const;
 
 
