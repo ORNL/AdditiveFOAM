@@ -30,9 +30,10 @@ Description
     their centers and radii.
 
     Each particle is dropped at a random position of the bed and descends,
-    sliding over the particles and walls it meets, until it rests. A particle
-    that comes to rest with its top above the recoater is swept away. The bed
-    is complete when maxRejections particles in a row have been swept away.
+    sliding over the particles and walls it meets, until it rests on the
+    plate or on three contacts that carry its weight. A particle that comes
+    to rest with its top above the recoater is swept away. The bed is
+    complete when maxRejections particles in a row have been swept away.
 
     The bed is read from constant/createPowderBedDict: box is the bed, with
     the plate at its lower and the recoater at its upper face; diameter is
@@ -109,6 +110,7 @@ int main(int argc, char *argv[])
     const label seed = dict.lookupOrDefault<label>("seed", 1);
     const label maxRejections =
         dict.lookupOrDefault<label>("maxRejections", 1000);
+    const label maxKicks = 200;
 
     autoPtr<distribution> diameter
     (
@@ -158,6 +160,42 @@ int main(int argc, char *argv[])
         return (i*nBins.y() + j)*nBins.z() + k;
     };
 
+    // Particles in the bins around a point
+    DynamicList<label> near;
+
+    auto findNear = [&](const point& p)
+    {
+        near.clear();
+
+        const labelVector b(bin(p));
+
+        for
+        (
+            label i = max(b.x() - 1, 0);
+            i <= min(b.x() + 1, nBins.x() - 1);
+            ++i
+        )
+        {
+            for
+            (
+                label j = max(b.y() - 1, 0);
+                j <= min(b.y() + 1, nBins.y() - 1);
+                ++j
+            )
+            {
+                for
+                (
+                    label k = max(b.z() - 1, 0);
+                    k <= min(b.z() + 1, nBins.z() - 1);
+                    ++k
+                )
+                {
+                    near.append(bins[binIndex(i, j, k)]);
+                }
+            }
+        }
+    };
+
     // Move a particle out of the walls, the plate and the particles it
     // overlaps; return its remaining overlap
     auto separate = [&](point& p, const scalar r)
@@ -174,45 +212,17 @@ int main(int argc, char *argv[])
             }
             p.z() = max(p.z(), box.min().z() + r);
 
-            const labelVector b(bin(p));
+            findNear(p);
 
-            for
-            (
-                label i = max(b.x() - 1, 0);
-                i <= min(b.x() + 1, nBins.x() - 1);
-                ++i
-            )
+            forAll(near, ni)
             {
-                for
-                (
-                    label j = max(b.y() - 1, 0);
-                    j <= min(b.y() + 1, nBins.y() - 1);
-                    ++j
-                )
+                const vector d(p - centres[near[ni]]);
+                const scalar gap = mag(d) - r - radii[near[ni]];
+
+                if (gap < 0)
                 {
-                    for
-                    (
-                        label k = max(b.z() - 1, 0);
-                        k <= min(b.z() + 1, nBins.z() - 1);
-                        ++k
-                    )
-                    {
-                        const DynamicList<label>& others =
-                            bins[binIndex(i, j, k)];
-
-                        forAll(others, oi)
-                        {
-                            const vector d(p - centres[others[oi]]);
-                            const scalar gap =
-                                mag(d) - r - radii[others[oi]];
-
-                            if (gap < 0)
-                            {
-                                p -= gap*d/(mag(d) + vSmall);
-                                overlap = max(overlap, -gap);
-                            }
-                        }
-                    }
+                    p -= gap*d/(mag(d) + vSmall);
+                    overlap = max(overlap, -gap);
                 }
             }
 
@@ -225,25 +235,187 @@ int main(int argc, char *argv[])
         return overlap;
     };
 
-    // Lower a particle in steps until it rests
+    // Unit normals of the plate, the walls and the particles in contact
+    DynamicList<vector> normals;
+
+    auto findNormals = [&](const point& p, const scalar r)
+    {
+        normals.clear();
+
+        const scalar tol = 3e-3*r;
+
+        if (p.z() - r - box.min().z() < tol)
+        {
+            normals.append(vector(0, 0, 1));
+        }
+
+        for (direction d = 0; d < 2; ++d)
+        {
+            vector n(Zero);
+
+            if (p[d] - r - box.min()[d] < tol)
+            {
+                n[d] = 1;
+                normals.append(n);
+            }
+            else if (box.max()[d] - p[d] - r < tol)
+            {
+                n[d] = -1;
+                normals.append(n);
+            }
+        }
+
+        findNear(p);
+
+        forAll(near, ni)
+        {
+            const vector d(p - centres[near[ni]]);
+
+            if (mag(d) - r - radii[near[ni]] < tol)
+            {
+                normals.append(d/mag(d));
+            }
+        }
+    };
+
+    // The weight is carried by the plate or shared by three contacts
+    auto atRest = [&]()
+    {
+        const vector up(0, 0, 1);
+
+        forAll(normals, i)
+        {
+            if (normals[i].z() > 1 - rootSmall)
+            {
+                return true;
+            }
+
+            for (label j = i + 1; j < normals.size(); ++j)
+            {
+                for (label k = j + 1; k < normals.size(); ++k)
+                {
+                    const scalar det =
+                        normals[i] & (normals[j] ^ normals[k]);
+
+                    if
+                    (
+                        mag(det) > rootSmall
+                     && (up & (normals[j] ^ normals[k]))/det > 1e-3
+                     && (up & (normals[k] ^ normals[i]))/det > 1e-3
+                     && (up & (normals[i] ^ normals[j]))/det > 1e-3
+                    )
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        return false;
+    };
+
+    // Direction closest to g that does not enter the contacts
+    auto allowed = [&](const vector& g) -> vector
+    {
+        auto free = [&](const vector& d)
+        {
+            forAll(normals, i)
+            {
+                if ((d & normals[i]) < -1e-9)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        };
+
+        if (free(g))
+        {
+            return g;
+        }
+
+        // Along one contact or along the line shared by two
+        vector best(Zero);
+
+        forAll(normals, i)
+        {
+            const vector d(g - (g & normals[i])*normals[i]);
+
+            if ((d & g) > (best & g) && free(d))
+            {
+                best = d;
+            }
+
+            for (label j = i + 1; j < normals.size(); ++j)
+            {
+                const vector t(normals[i] ^ normals[j]);
+
+                if (mag(t) > rootSmall)
+                {
+                    const vector d((g & t)/magSqr(t)*t);
+
+                    if ((d & g) > (best & g) && free(d))
+                    {
+                        best = d;
+                    }
+                }
+            }
+        }
+
+        return best;
+    };
+
+    // Move a particle down the steepest direction its contacts allow until
+    // it is at rest
     auto settle = [&](point& p, const scalar r)
     {
-        for (scalar step = 0.1*r; step > 1e-3*r; step *= 0.5)
+        scalar step = 0.1*r;
+
+        for (label nKicks = 0; nKicks < maxKicks; )
         {
-            for (label iter = 0; iter < 100000; ++iter)
+            findNormals(p, r);
+
+            if (atRest())
             {
-                const point p0(p);
+                break;
+            }
 
-                p.z() -= step;
+            vector d(allowed(vector(0, 0, -1)));
 
-                if
-                (
-                    separate(p, r) > 1e-6*r
-                 || p.z() > p0.z() - 1e-3*step
-                )
+            const point p0(p);
+
+            if (mag(d) < 1e-3 || step < 1e-3*r)
+            {
+                // Leave a balance that does not carry the particle in a
+                // random horizontal direction
+                const scalar angle =
+                    constant::mathematical::twoPi*rndGen.scalar01();
+
+                d = allowed(vector(Foam::cos(angle), Foam::sin(angle), 0));
+
+                p += 0.05*r*d/(mag(d) + vSmall);
+
+                if (separate(p, r) > 1e-6*r)
                 {
                     p = p0;
-                    break;
+                }
+
+                step = 0.1*r;
+                nKicks++;
+            }
+            else
+            {
+                p += step*d/mag(d);
+
+                if (separate(p, r) > 1e-6*r || p.z() >= p0.z())
+                {
+                    p = p0;
+                    step *= 0.5;
+                }
+                else
+                {
+                    step = min(2*step, 0.1*r);
                 }
             }
         }
