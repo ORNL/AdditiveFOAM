@@ -53,7 +53,7 @@ surfaceScalarField surfaceTensionForce
             volScalarField::New("band", mesh, dimensionedScalar(dimless, 0))
         );
 
-        heightFunctionCurvature(mesh).curvature
+        heightFunction.curvature
         (
             alpha1c,
             gradAlpha1/(mag(gradAlpha1) + deltaN),

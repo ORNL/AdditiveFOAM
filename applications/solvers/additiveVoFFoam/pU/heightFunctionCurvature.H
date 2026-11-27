@@ -30,11 +30,15 @@ Description
     heights takes the mean of its neighbors where most of them have
     heights, and keeps the given fallback curvature otherwise.
 
-    The cells within 2*nSolutionD face layers of the band are stored in a
-    hash table keyed by their lattice index; cells beyond are pure and are
-    inferred along a column. Each processor receives the stored cells of the
-    other processors within reach of its band. Columns are mirrored at the
-    bounding box of the mesh (90 degree contact angle).
+    The cells within nSolutionD - 1 face layers of the band, which hold the
+    first cell of every column of a stencil, are stored in an
+    open-addressing table keyed by their packed lattice index; cells beyond
+    are pure and are inferred along a column. Each processor receives the
+    stored cells of the other processors within reach of its band. Columns
+    are mirrored at the bounding box of the mesh (90 degree contact angle).
+
+    The cell boxes are cached and rebuilt on a dynamic mesh; the height of a
+    column is evaluated once per stored cell and axis.
 
 SourceFiles
     heightFunctionCurvature.C
@@ -45,7 +49,7 @@ SourceFiles
 #define heightFunctionCurvature_H
 
 #include "volFields.H"
-#include "HashTable.H"
+#include "boundBox.H"
 
 namespace Foam
 {
@@ -59,8 +63,6 @@ public:
 
 private:
 
-    typedef HashTable<label, latticeIndex, latticeIndex::Hash<>> indexTable;
-
     // Private Data
 
         const fvMesh& mesh_;
@@ -70,51 +72,83 @@ private:
         //  plus a pure end cell
         static const label nHalf_ = 5;
 
-        point origin_;
+        // Cell boxes of the mesh
 
-        vector delta_;
+            pointField cellMin_;
 
-        //- Lattice indices of the domain walls and whether they lie on
-        //  lattice faces
-        Vector<label> wallLow_;
+            vectorField cellSpan_;
 
-        Vector<label> wallHigh_;
+            boundBox bounds_;
 
-        FixedList<bool, 3> mirrorLow_;
+        // Lattice of the band
 
-        FixedList<bool, 3> mirrorHigh_;
+            point origin_;
 
-        //- Solution directions
-        DynamicList<label> axes_;
+            vector delta_;
 
-        indexTable index_;
+            Vector<label> wallLow_;
 
-        DynamicList<latticeIndex> keys_;
+            Vector<label> wallHigh_;
 
-        DynamicList<scalar> f_;
+            FixedList<bool, 3> mirrorLow_;
 
-        DynamicList<bool> uniform_;
+            FixedList<bool, 3> mirrorHigh_;
+
+        // Stored cells: open-addressing table of packed lattice indices
+
+            List<int64_t> slotKey_;
+
+            labelList slotValue_;
+
+            DynamicList<latticeIndex> keys_;
+
+            DynamicList<scalar> f_;
+
+            DynamicList<char> uniform_;
+
+        // Column heights by stored cell and axis: 0 unknown, 1 none, 2 valid
+
+            mutable List<char> columnState_;
+
+            mutable scalarList columnS_;
+
+            mutable List<signed char> columnOrientation_;
 
 
     // Private Member Functions
+
+        void updateCellBoxes();
+
+        static inline int64_t pack(const latticeIndex& k);
+
+        //- Size the table for n entries and clear it
+        void resetTable(const label n);
+
+        //- Index of the stored entry with this packed key; -1 if none
+        inline label findPacked(const int64_t key) const;
+
+        //- Insert a new entry; return its index, or the existing index
+        label insert(const latticeIndex& k, const scalar f, const bool uniform);
 
         //- Index of the stored entry at k, mirrored into the mesh; -1 if none
         label find(latticeIndex k) const;
 
         point center(const latticeIndex& k) const;
 
-        latticeIndex offset
-        (
-            const latticeIndex& k,
-            const label axis,
-            const label n
-        ) const;
-
         //- Interface position along axis from the center of k and the
         //  orientation (+1 metal below, -1 metal above); false if the column
         //  does not hold one complete transition
         bool column
         (
+            const latticeIndex& k,
+            const label axis,
+            scalar& s,
+            label& orientation
+        ) const;
+
+        bool evaluateColumn
+        (
+            const label i0,
             const latticeIndex& k,
             const label axis,
             scalar& s,
@@ -129,16 +163,13 @@ private:
             scalar& kappa
         ) const;
 
-        //- Lattice offsets of the 3^d neighborhood
-        List<latticeIndex> neighborhood() const;
-
-        //- Send the entries to the processors whose band is within reach of
-        //  them, and return what the others send
+        //- Send the entries inside the boxes of the other processors and
+        //  return what they send
         void exchange
         (
-            const List<latticeIndex>& keys,
-            const List<FixedList<scalar, 2>>& values,
-            const boundBox& reach,
+            const UList<latticeIndex>& keys,
+            const UList<FixedList<scalar, 2>>& values,
+            const List<boundBox>& boxes,
             List<latticeIndex>& recvKeys,
             List<FixedList<scalar, 2>>& recvValues
         ) const;

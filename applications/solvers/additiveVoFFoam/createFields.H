@@ -196,6 +196,9 @@ autoPtr<surfaceVectorField> Uf;
 
 tmp<volScalarField> rAU;
 
+//- Height-function curvature of the interface band
+heightFunctionCurvature heightFunction(mesh);
+
 //- fvc::reconstruct with the face-area tensor inverted once on a static mesh
 autoPtr<surfaceVectorField> SfHatPtr;
 tensorField reconstructInverse;
