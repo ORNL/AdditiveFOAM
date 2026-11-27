@@ -27,6 +27,7 @@ License
 
 #include "refinementModel.H"
 #include "fvc.H"
+#include "cellBoxes.H"
 
 // * * * * * * * * * * * * * * Static Data Members * * * * * * * * * * * * * //
 
@@ -108,26 +109,18 @@ void Foam::refinementModel::calculateCellAABBs
 {
     cellAABBs.setSize(mesh_.nCells());
 
-    const pointField& points = mesh_.points();
+    const cellBoxes& boxes = cellBoxes::New(mesh_);
 
     const vector extend = 1e-10*vector::one;
 
-    forAll(mesh_.cells(), celli)
+    forAll(cellAABBs, celli)
     {
-        treeBoundBox cellAABB(point::max, point::min);
-
-        const labelList& vertices = mesh_.cellPoints()[celli];
-
-        forAll(vertices, vertexi)
-        {
-            cellAABB.min() =
-                min(cellAABB.min(), points[vertices[vertexi]] - extend);
-
-            cellAABB.max() =
-                max(cellAABB.max(), points[vertices[vertexi]] + extend);
-        }
-
-        cellAABBs[celli] = cellAABB;
+        cellAABBs[celli] =
+            treeBoundBox
+            (
+                boxes.min()[celli] - extend,
+                boxes.max()[celli] + extend
+            );
     }
 }
 
