@@ -37,6 +37,9 @@
   model and the scan-path subcycling of the volumetric sources.
 - Added `smoothSetFields`, which initializes volume fractions of spheres and
   boxes with sub-cell resolution from a `setFieldsDict`.
+- Added `createPowderBed`, which packs spherical particles of a given size
+  distribution on a plate under a recoater and writes their centers and radii.
+  The `spheresToCell` region of `smoothSetFields` reads the list.
 - `additiveFoam` solves the phase change with the optimum approach: a Newton
   linearization of the solid fraction followed by projection of each cell onto
   the `thermoPath` at its enthalpy. It converges in fewer iterations and

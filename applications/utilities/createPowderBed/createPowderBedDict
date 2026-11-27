@@ -1,0 +1,36 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    object      createPowderBedDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// Bed: plate at the lower face, recoater at the upper face
+box             (0 0 0) (1e-3 0.5e-3 60e-6);
+
+// Particle size distribution
+diameter
+{
+    type    normal;
+    Q       0;
+    min     15e-6;
+    max     45e-6;
+    mu      30e-6;
+    sigma   8e-6;
+}
+
+seed            1;
+
+// Particles swept away in a row that complete the bed
+maxRejections   1000;
+
+// ************************************************************************* //

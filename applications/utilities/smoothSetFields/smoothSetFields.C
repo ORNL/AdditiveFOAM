@@ -32,12 +32,14 @@ Description
 
     Reads the same dictionary as setFields (default system/setFieldsDict,
     -dict to select another) and supports the sphereToCell (centre, radius)
-    and boxToCell (box) regions with volScalarFieldValue entries. Regions are
-    applied in order and a later region overrides an earlier one, as in
-    setFields. A cell whose vertices all lie inside a region takes its value;
-    a cell cut by the region surface is sub-sampled nSamples^3 times over its
-    bounding box and takes the mean of the sample values. The sub-sampling is
-    exact for axis-aligned hexahedral cells (blockMesh).
+    and boxToCell (box) regions with volScalarFieldValue entries, and the
+    spheresToCell region, which takes the list spheres of ((centre) radius)
+    from a file, such as the constant/powderBed written by createPowderBed.
+    Regions are applied in order and a later region overrides an earlier one,
+    as in setFields. A cell whose vertices all lie inside a region takes its
+    value; a cell cut by the region surface is sub-sampled nSamples^3 times
+    over its bounding box and takes the mean of the sample values. The
+    sub-sampling is exact for axis-aligned hexahedral cells (blockMesh).
 
     nSamples is read from the dictionary (default 8) or the -nSamples option.
 
@@ -55,6 +57,8 @@ Usage
 #include "meshSearch.H"
 #include "Map.H"
 #include "Tuple2.H"
+#include "PtrList.H"
+#include "IFstream.H"
 
 using namespace Foam;
 
@@ -91,9 +95,18 @@ public:
         {
             FatalIOErrorInFunction(dict)
                 << "Region type " << type << " is not supported; "
-                << "use sphereToCell or boxToCell" << exit(FatalIOError);
+                << "use sphereToCell, spheresToCell or boxToCell"
+                << exit(FatalIOError);
         }
     }
+
+    shape(const point& centre, const scalar radius)
+    :
+        sphere_(true),
+        centre_(centre),
+        radiusSqr_(sqr(radius)),
+        bb_(centre - vector::one*radius, centre + vector::one*radius)
+    {}
 
     const treeBoundBox& bb() const
     {
@@ -220,9 +233,9 @@ int main(int argc, char *argv[])
             }
         }
 
-        Map<scalarField> samples;
-
-        label nFull = 0, nCut = 0;
+        // Shapes that set this field, in the order of their regions
+        PtrList<shape> shapes;
+        DynamicList<scalar> shapeValues;
 
         forAll(regions, regioni)
         {
@@ -247,7 +260,44 @@ int main(int argc, char *argv[])
                 continue;
             }
 
-            const shape s(region.keyword(), region.dict());
+            if (region.keyword() == "spheresToCell")
+            {
+                fileName file(region.dict().lookup("file"));
+                file.expand();
+
+                IFstream is
+                (
+                    file.isAbsolute() ? file : runTime.globalPath()/file
+                );
+                const List<Tuple2<point, scalar>> spheres
+                (
+                    dictionary(is).lookup("spheres")
+                );
+
+                forAll(spheres, i)
+                {
+                    shapes.append
+                    (
+                        new shape(spheres[i].first(), spheres[i].second())
+                    );
+                    shapeValues.append(value);
+                }
+            }
+            else
+            {
+                shapes.append(new shape(region.keyword(), region.dict()));
+                shapeValues.append(value);
+            }
+        }
+
+        Map<scalarField> samples;
+
+        label nFull = 0, nCut = 0;
+
+        forAll(shapes, shapei)
+        {
+            const shape& s = shapes[shapei];
+            const scalar value = shapeValues[shapei];
 
             const labelList cells(tree.findBox(s.bb()));
 
