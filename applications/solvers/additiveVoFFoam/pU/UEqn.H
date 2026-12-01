@@ -36,22 +36,3 @@ fvVectorMatrix UEqn
 );
 
 UEqn.relax();
-
-if (pimple.momentumPredictor())
-{
-    solve
-    (
-        UEqn + fvm::Sp(D, U)
-     ==
-        reconstruct
-        (
-            (
-                surfaceTensionForce
-              - ghf*fvc::snGrad(rhok)
-              - fvc::snGrad(p_rgh)
-            )*mesh.magSf()
-          - Df*phi
-        )
-      + D*reconstruct(phi)
-    );
-}
