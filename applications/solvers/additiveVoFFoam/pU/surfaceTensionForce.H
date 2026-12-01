@@ -121,8 +121,78 @@ surfaceScalarField surfaceTensionForce
           - fvc::interpolate(alphaLiquid)*fvc::snGrad(alpha2c)
         );
 
+    // Gradient of sigma by least squares over the neighbors that hold liquid
+    volVectorField gradSigma
+    (
+        volVectorField::New
+        (
+            "gradSigma",
+            mesh,
+            dimensionedVector(sigma.dimensions()/dimLength, Zero),
+            extrapolatedCalculatedFvPatchField<vector>::typeName
+        )
+    );
+    {
+        symmTensorField G(mesh.nCells(), Zero);
+        vectorField b(mesh.nCells(), Zero);
+
+        const labelUList& owner = mesh.owner();
+        const labelUList& neighbour = mesh.neighbour();
+        const vectorField& C = mesh.C();
+
+        forAll(neighbour, facei)
+        {
+            const label own = owner[facei];
+            const label nei = neighbour[facei];
+
+            const vector d(C[nei] - C[own]);
+            const symmTensor dd(sqr(d)/magSqr(d));
+            const vector dSigma((sigma[nei] - sigma[own])*d/magSqr(d));
+
+            G[own] += alphaLiquid[nei]*dd;
+            b[own] += alphaLiquid[nei]*dSigma;
+
+            G[nei] += alphaLiquid[own]*dd;
+            b[nei] += alphaLiquid[own]*dSigma;
+        }
+
+        forAll(mesh.boundary(), patchi)
+        {
+            const fvPatchScalarField& ap = alphaLiquid.boundaryField()[patchi];
+            const fvPatchScalarField& sp = sigma.boundaryField()[patchi];
+
+            const scalarField an(ap.coupled() ? ap.patchNeighbourField() : ap);
+            const scalarField sn(sp.coupled() ? sp.patchNeighbourField() : sp);
+
+            const labelUList& cells = mesh.boundary()[patchi].faceCells();
+            const vectorField d(mesh.boundary()[patchi].delta());
+
+            forAll(cells, i)
+            {
+                const label celli = cells[i];
+
+                G[celli] += an[i]*sqr(d[i])/magSqr(d[i]);
+                b[celli] += an[i]*(sn[i] - sigma[celli])*d[i]/magSqr(d[i]);
+            }
+        }
+
+        // A direction without liquid neighbors has no gradient
+        forAll(G, celli)
+        {
+            const scalar trG = tr(G[celli]);
+
+            if (trG > vSmall)
+            {
+                gradSigma[celli] =
+                    inv(G[celli]/trG + 1e-10*symmTensor::I) & (b[celli]/trG);
+            }
+        }
+
+        gradSigma.correctBoundaryConditions();
+    }
+
     // Marangoni stress
-    const surfaceVectorField gradSigmaf(liquidFace(fvc::grad(sigma)));
+    const surfaceVectorField gradSigmaf(liquidFace(gradSigma));
 
     surfaceTensionForce +=
         (
