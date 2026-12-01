@@ -22,13 +22,21 @@
         }
     }
 
+    // Mass flux and its old-time values, for a flux correction consistent
+    // with the density-weighted face velocity of phiH
+    surfaceScalarField phiRho("phiRho", fvc::interpolate(rho)*phi);
+    phiRho.oldTimeRef() = fvc::interpolate(rho.oldTime())*phi.oldTime();
+    if (U.nOldTimes() > 1)
+    {
+        phiRho.oldTimeRef().oldTimeRef() =
+            fvc::interpolate(rho.oldTime().oldTime())
+           *phi.oldTime().oldTime();
+    }
+
     surfaceScalarField phiHbyA
     (
         "phiHbyA",
-        (
-            phiH
-          + rAUf*fvc::interpolate(rho)*fvc::ddtCorr(U, phi, Uf)
-        )/(1.0 + rAUf*Df)
+        (phiH + rAUf*fvc::ddtCorr(rho, U, phiRho))/(1.0 + rAUf*Df)
     );
 
     if (p_rgh.needReference())
