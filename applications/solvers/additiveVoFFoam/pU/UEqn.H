@@ -43,16 +43,14 @@ if (pimple.momentumPredictor())
     (
         UEqn + fvm::Sp(D, U)
      ==
-        UEqn.A()*reconstruct
+        reconstruct
         (
             (
-                (
-                    surfaceTensionForce
-                  - ghf*fvc::snGrad(rhok)
-                  - fvc::snGrad(p_rgh)
-                )*mesh.magSf()
-              - Df*phi
-            )/fvc::interpolate(UEqn.A())
+                surfaceTensionForce
+              - ghf*fvc::snGrad(rhok)
+              - fvc::snGrad(p_rgh)
+            )*mesh.magSf()
+          - Df*phi
         )
       + D*reconstruct(phi)
     );
