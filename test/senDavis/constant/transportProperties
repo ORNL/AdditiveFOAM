@@ -42,6 +42,7 @@ Lf          [0 2 -2 0 0 0 0]    1e3;
 emissivity  0;
 // Surface tension a + b T [N/m]: 0.015 N/m at the liquidus 250 K, dSigmadT = -1e-4 N/m/K
 sigma       polynomial (0.04 -1e-4);
+curvature   heightFunction;
 
 thermoPath
 (

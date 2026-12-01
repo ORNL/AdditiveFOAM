@@ -18,8 +18,8 @@ solvers
 {
     "alpha.metal.*"
     {
-        nCorrectors     2;
-        MULESCorr       yes;
+        nCorrectors     1;
+        MULESCorr       no;
         nLimiterIter    5;
 
         solver          smoothSolver;

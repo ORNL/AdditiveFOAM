@@ -48,7 +48,7 @@ adjustTimeStep  yes;
 
 maxCo           0.5;
 
-maxAlphaCo      1;
+maxAlphaCo      0.5;
 
 maxCapillaryCo  4;
 
