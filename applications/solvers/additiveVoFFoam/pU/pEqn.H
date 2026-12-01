@@ -1,14 +1,14 @@
 {
     rAU = 1.0/UEqn.A();
 
-    const surfaceScalarField rAUf("rAUf", 1.0/fvc::interpolate(UEqn.A()));
+    const surfaceScalarField rAUf("rAUf", fvc::interpolate(rAU()));
     const surfaceScalarField rAUDf("rAUDf", rAUf/(1.0 + rAUf*Df));
 
     const volVectorField H(UEqn.H());
 
     volVectorField HbyA(constrainHbyA(rAU()*H, U, p_rgh));
 
-    surfaceScalarField phiH("phiH", rAUf*fvc::flux(H));
+    surfaceScalarField phiH("phiH", fvc::flux(rAU()*H));
     {
         const surfaceScalarField phiHbyAc(fvc::flux(HbyA));
 
@@ -22,21 +22,11 @@
         }
     }
 
-    // Mass flux and its old-time values, for a flux correction consistent
-    // with the density-weighted face velocity of phiH
-    surfaceScalarField phiRho("phiRho", fvc::interpolate(rho)*phi);
-    phiRho.oldTimeRef() = fvc::interpolate(rho.oldTime())*phi.oldTime();
-    if (U.nOldTimes() > 1)
-    {
-        phiRho.oldTimeRef().oldTimeRef() =
-            fvc::interpolate(rho.oldTime().oldTime())
-           *phi.oldTime().oldTime();
-    }
-
     surfaceScalarField phiHbyA
     (
         "phiHbyA",
-        (phiH + rAUf*fvc::ddtCorr(rho, U, phiRho))/(1.0 + rAUf*Df)
+        (phiH + fvc::interpolate(rho*rAU())*fvc::ddtCorr(U, phi))
+       /(1.0 + rAUf*Df)
     );
 
     if (p_rgh.needReference())
@@ -80,7 +70,7 @@
             (
                 HbyA
               + rAU()*D*reconstruct(phi)
-              + reconstruct(rAUf*((phig + p_rghEqn.flux())/rAUDf - Df*phi))
+              + rAU()*reconstruct((phig + p_rghEqn.flux())/rAUDf - Df*phi)
             )/(1 + rAU()*D);
 
             U.correctBoundaryConditions();
