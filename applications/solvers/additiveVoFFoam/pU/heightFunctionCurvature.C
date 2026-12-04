@@ -662,8 +662,15 @@ void Foam::heightFunctionCurvature::curvature
         }
     }
 
-    for (label sweep = 0; sweep < 2; ++sweep)
+    // The means of one sweep are taken from the state at its start and sent
+    // to the other processors before the next, until no cell changes, so that
+    // the result depends neither on the order of the cells nor on the
+    // decomposition
+    while (true)
     {
+        DynamicList<label> newCells;
+        DynamicList<scalar> newValues;
+
         forAll(bandList, i)
         {
             const label celli = bandList[i];
@@ -705,11 +712,46 @@ void Foam::heightFunctionCurvature::curvature
 
             if (2*nDefined > nNeighbors)
             {
-                kappaCells[celli] = sum/nDefined;
-                defined[celli] = 1;
-                state[e0] = 1;
-                value[e0] = sum/nDefined;
-                ++nMean;
+                newCells.append(celli);
+                newValues.append(sum/nDefined);
+            }
+        }
+
+        if (returnReduce(newCells.size(), sumOp<label>()) == 0)
+        {
+            break;
+        }
+
+        DynamicList<latticeIndex> keys;
+        DynamicList<FixedList<scalar, 2>> values;
+
+        forAll(newCells, i)
+        {
+            const label celli = newCells[i];
+            const label e0 = cellIndex[celli];
+
+            kappaCells[celli] = newValues[i];
+            defined[celli] = 1;
+            state[e0] = 1;
+            value[e0] = newValues[i];
+            ++nMean;
+
+            keys.append(lattice_.keys()[e0]);
+            values.append(FixedList<scalar, 2>({newValues[i], scalar(1)}));
+        }
+
+        List<latticeIndex> recvKeys;
+        List<FixedList<scalar, 2>> recvValues;
+        lattice_.exchange(keys, values, neighborhoods, recvKeys, recvValues);
+
+        forAll(recvKeys, i)
+        {
+            const label e = lattice_.findStored(recvKeys[i]);
+
+            if (e >= 0 && e < state.size() && state[e] == 0)
+            {
+                state[e] = 1;
+                value[e] = recvValues[i][0];
             }
         }
     }
