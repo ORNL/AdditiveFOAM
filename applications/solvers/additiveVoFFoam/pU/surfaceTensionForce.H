@@ -93,8 +93,8 @@ surfaceScalarField surfaceTensionForce
         return fvc::interpolate(alphaLiquid*field)/max(alphaLiquidf, small);
     };
 
-    // Capillary and recoil pressure jump
-    surfaceScalarField pJumpf(liquidFace(sigma)*Kf);
+    // Surface pressure: capillary and recoil
+    surfaceScalarField pSurfacef(liquidFace(sigma)*Kf);
 
     if (recoil)
     {
@@ -111,11 +111,11 @@ surfaceScalarField surfaceTensionForce
             )
         );
 
-        pJumpf += liquidFace(pRecoil);
+        pSurfacef += liquidFace(pRecoil);
     }
 
     surfaceTensionForce +=
-        pJumpf
+        pSurfacef
        *(
             fvc::interpolate(alpha2c)*fvc::snGrad(alphaLiquid)
           - fvc::interpolate(alphaLiquid)*fvc::snGrad(alpha2c)
