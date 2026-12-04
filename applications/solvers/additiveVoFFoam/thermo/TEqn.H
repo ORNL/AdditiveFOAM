@@ -75,6 +75,22 @@
       - sources.qDot()
     );
 
+    // Surface temperature minus the cell temperature at the start of the
+    // step, for the surface cooling
+    scalarField dTs(mesh.nCells(), 0);
+
+    if (evaporationCoeff > 0 || emissivity > 0)
+    {
+        const volScalarField alphaLiquid
+        (
+            max(alpha1c - alphaSolid, scalar(0))
+        );
+
+        const surfaceTemperature surfaceT(alpha1, alpha1c, T);
+
+        dTs = surfaceT.T(alphaLiquid)().primitiveField() - T.primitiveField();
+    }
+
     while (phaseChange.loop())
     {
         #include "thermo/surfaceCooling.H"

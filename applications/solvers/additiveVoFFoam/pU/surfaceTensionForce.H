@@ -68,8 +68,14 @@ surfaceScalarField surfaceTensionForce
            /max(fvc::interpolate(band*w), dimensionedScalar(dimless, small));
     }
 
+    const volScalarField alphaLiquid(max(alpha1c - alphaSolid, scalar(0)));
+
+    // Temperature at the metal surface
+    const surfaceTemperature surfaceT(alpha1, alpha1c, T);
+    const volScalarField Ts(surfaceT.T(alphaLiquid));
+
     // Surface tension of the liquid, from the solidus up
-    const volScalarField Tsigma(max(T, solidus));
+    const volScalarField Tsigma(max(Ts, solidus));
 
     volScalarField sigma
     (
@@ -82,7 +88,6 @@ surfaceScalarField surfaceTensionForce
             sigmaFunction->value(Tsigma.boundaryField()[patchi]);
     }
 
-    const volScalarField alphaLiquid(max(alpha1c - alphaSolid, scalar(0)));
     const volScalarField alpha2c(1.0 - alpha1c);
 
     // Surface properties are taken from the liquid side of the face
@@ -106,7 +111,7 @@ surfaceScalarField surfaceTensionForce
                 dimensionedScalar(dimTemperature, TvapTheta)
                *(
                     1.0/dimensionedScalar(dimTemperature, Tvap)
-                  - 1.0/max(T, dimensionedScalar(dimTemperature, 1))
+                  - 1.0/max(Ts, dimensionedScalar(dimTemperature, 1))
                 )
             )
         );
@@ -121,8 +126,7 @@ surfaceScalarField surfaceTensionForce
           - fvc::interpolate(alphaLiquid)*fvc::snGrad(alpha2c)
         );
 
-    // Gradient of sigma along the surface, with sigma at the surface
-    // temperature
+    // Gradient of sigma along the surface
     volVectorField gradSigma
     (
         volVectorField::New
@@ -143,9 +147,7 @@ surfaceScalarField surfaceTensionForce
         // Filter of the least squares where a direction is poorly spanned
         const scalar filter = 1e-2;
 
-        const surfaceTemperature surfaceT(alpha1, alpha1c, T);
         const PackedBoolList& interfaceCells = surfaceT.interfaceCells();
-        const scalarField& Ts = surfaceT.Ts();
 
         const labelUList& owner = mesh.owner();
         const labelUList& neighbour = mesh.neighbour();

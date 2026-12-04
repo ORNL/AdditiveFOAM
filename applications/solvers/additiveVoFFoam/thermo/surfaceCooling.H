@@ -1,4 +1,5 @@
-// Linearized evaporative and radiative cooling of the surface cells
+// Evaporative and radiative cooling of the surface cells at the surface
+// temperature, linearized in the cell temperature
 {
     surfaceCoolingSp.primitiveFieldRef() = 0;
     surfaceCoolingSu.primitiveFieldRef() = 0;
@@ -16,7 +17,7 @@
         forAll(surfaceCells, i)
         {
             const label celli = surfaceCells[i];
-            const scalar t = T[celli];
+            const scalar t = max(T[celli] + dTs[celli], scalar(1));
             const scalar area = coolingArea[i];
 
             scalar q = 0, dqdT = 0;
@@ -38,7 +39,7 @@
             surfaceArea += area;
 
             Sp[celli] = dqdT*area/mesh.V()[celli];
-            Su[celli] = (q - dqdT*t)*area/mesh.V()[celli];
+            Su[celli] = (q - dqdT*T[celli])*area/mesh.V()[celli];
         }
 
         reduce(evaporationPower, sumOp<scalar>());

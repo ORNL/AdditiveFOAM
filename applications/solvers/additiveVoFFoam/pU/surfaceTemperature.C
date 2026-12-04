@@ -36,6 +36,7 @@ Foam::surfaceTemperature::surfaceTemperature
     const volScalarField& T
 )
 :
+    T_(T),
     interfaceCells_(T.mesh().nCells()),
     Ts_(T.primitiveField())
 {
@@ -310,6 +311,98 @@ Foam::surfaceTemperature::surfaceTemperature
             Ts_[celli] = T[celli] - dT;
         }
     }
+}
+
+
+// * * * * * * * * * * * * * * * Member Functions  * * * * * * * * * * * * * //
+
+Foam::tmp<Foam::volScalarField> Foam::surfaceTemperature::T
+(
+    const volScalarField& alphaLiquid
+) const
+{
+    const fvMesh& mesh = T_.mesh();
+
+    tmp<volScalarField> tTs
+    (
+        volScalarField::New("Ts", mesh, dimensionedScalar(dimTemperature, 0))
+    );
+    volScalarField& Ts = tTs.ref();
+
+    Ts.primitiveFieldRef() = Ts_;
+    forAll(Ts.boundaryField(), patchi)
+    {
+        Ts.boundaryFieldRef()[patchi] = T_.boundaryField()[patchi];
+    }
+
+    volScalarField TsWeight
+    (
+        volScalarField::New("TsWeight", mesh, dimensionedScalar(dimless, 0))
+    );
+    scalarField& w = TsWeight.primitiveFieldRef();
+
+    forAll(w, celli)
+    {
+        if (interfaceCells_[celli])
+        {
+            w[celli] = alphaLiquid[celli];
+        }
+    }
+
+    Ts.correctBoundaryConditions();
+    TsWeight.correctBoundaryConditions();
+
+    // Differences from the cell's own temperature keep a uniform field exact
+    scalarField num(mesh.nCells(), 0);
+    scalarField den(mesh.nCells(), 0);
+
+    const labelUList& owner = mesh.owner();
+    const labelUList& neighbour = mesh.neighbour();
+
+    forAll(neighbour, facei)
+    {
+        const label own = owner[facei];
+        const label nei = neighbour[facei];
+
+        num[own] += w[nei]*(Ts[nei] - T_[own]);
+        den[own] += w[nei];
+
+        num[nei] += w[own]*(Ts[own] - T_[nei]);
+        den[nei] += w[own];
+    }
+
+    forAll(mesh.boundary(), patchi)
+    {
+        const fvPatchScalarField& wp = TsWeight.boundaryField()[patchi];
+
+        if (wp.coupled())
+        {
+            const scalarField wn(wp.patchNeighbourField());
+            const scalarField Tn
+            (
+                Ts.boundaryField()[patchi].patchNeighbourField()
+            );
+            const labelUList& cells = mesh.boundary()[patchi].faceCells();
+
+            forAll(cells, i)
+            {
+                num[cells[i]] += wn[i]*(Tn[i] - T_[cells[i]]);
+                den[cells[i]] += wn[i];
+            }
+        }
+    }
+
+    forAll(den, celli)
+    {
+        if (!interfaceCells_[celli] && alphaLiquid[celli] > 0 && den[celli] > 0)
+        {
+            Ts[celli] = T_[celli] + num[celli]/den[celli];
+        }
+    }
+
+    Ts.correctBoundaryConditions();
+
+    return tTs;
 }
 
 

@@ -52,6 +52,8 @@ class surfaceTemperature
 {
     // Private Data
 
+        const volScalarField& T_;
+
         //- Cells that carry the interface
         PackedBoolList interfaceCells_;
 
@@ -82,12 +84,10 @@ public:
             return interfaceCells_;
         }
 
-        //- Surface temperature in the interface cells, cell temperature
-        //  elsewhere
-        const scalarField& Ts() const
-        {
-            return Ts_;
-        }
+        //- Surface temperature in the interface cells, the mean of the
+        //  interface neighbors in the liquid cells beside them, cell
+        //  temperature elsewhere
+        tmp<volScalarField> T(const volScalarField& alphaLiquid) const;
 };
 
 } // End namespace Foam
