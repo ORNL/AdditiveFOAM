@@ -50,7 +50,7 @@ maxCo           0.5;
 
 maxAlphaCo      0.5;
 
-maxCapillaryCo  4;
+maxCapillaryCo  1;
 
 functions
 {
