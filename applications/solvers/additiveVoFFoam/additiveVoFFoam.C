@@ -74,6 +74,7 @@ Description
 #include "Function1.H"
 #include "cellBoxes.H"
 #include "pU/heightFunctionCurvature.H"
+#include "pU/surfaceTemperature.H"
 
 // * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
 

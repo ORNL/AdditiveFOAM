@@ -121,7 +121,8 @@ surfaceScalarField surfaceTensionForce
           - fvc::interpolate(alphaLiquid)*fvc::snGrad(alpha2c)
         );
 
-    // Gradient of sigma by least squares over the neighbors that hold liquid
+    // Gradient of sigma along the surface, with sigma at the surface
+    // temperature
     volVectorField gradSigma
     (
         volVectorField::New
@@ -133,58 +134,308 @@ surfaceScalarField surfaceTensionForce
         )
     );
     {
-        symmTensorField G(mesh.nCells(), Zero);
-        vectorField b(mesh.nCells(), Zero);
+        // A cell with less metal holds no value
+        const scalar alphaLo = 1e-3;
+
+        // Lower bound of the metal fraction in the liquid share of a cell
+        const scalar alphaRef = 0.01;
+
+        // Filter of the least squares where a direction is poorly spanned
+        const scalar filter = 1e-2;
+
+        const surfaceTemperature surfaceT(alpha1, alpha1c, T);
+        const PackedBoolList& interfaceCells = surfaceT.interfaceCells();
+        const scalarField& Ts = surfaceT.Ts();
 
         const labelUList& owner = mesh.owner();
         const labelUList& neighbour = mesh.neighbour();
         const vectorField& C = mesh.C();
 
-        forAll(neighbour, facei)
+        // Sigma at the surface temperature, weighted by the liquid fraction,
+        // which keeps out thin cells whose temperature the gas has diluted
+        volScalarField sigmaS
+        (
+            volScalarField::New
+            (
+                "sigmaS",
+                mesh,
+                dimensionedScalar(sigma.dimensions(), 0)
+            )
+        );
+        volScalarField sigmaSw
+        (
+            volScalarField::New("sigmaSw", mesh, dimensionedScalar(dimless, 0))
+        );
+        volVectorField sigmaSPos
+        (
+            volVectorField::New
+            (
+                "sigmaSPos",
+                mesh,
+                dimensionedVector(dimLength, Zero)
+            )
+        );
+        scalarField& sS = sigmaS.primitiveFieldRef();
+        scalarField& sW = sigmaSw.primitiveFieldRef();
+        vectorField& sP = sigmaSPos.primitiveFieldRef();
+
+        forAll(sS, celli)
         {
-            const label own = owner[facei];
-            const label nei = neighbour[facei];
-
-            const vector d(C[nei] - C[own]);
-            const symmTensor dd(sqr(d)/magSqr(d));
-            const vector dSigma((sigma[nei] - sigma[own])*d/magSqr(d));
-
-            G[own] += alphaLiquid[nei]*dd;
-            b[own] += alphaLiquid[nei]*dSigma;
-
-            G[nei] += alphaLiquid[own]*dd;
-            b[nei] += alphaLiquid[own]*dSigma;
-        }
-
-        forAll(mesh.boundary(), patchi)
-        {
-            const fvPatchScalarField& ap = alphaLiquid.boundaryField()[patchi];
-            const fvPatchScalarField& sp = sigma.boundaryField()[patchi];
-
-            const scalarField an(ap.coupled() ? ap.patchNeighbourField() : ap);
-            const scalarField sn(sp.coupled() ? sp.patchNeighbourField() : sp);
-
-            const labelUList& cells = mesh.boundary()[patchi].faceCells();
-            const vectorField d(mesh.boundary()[patchi].delta());
-
-            forAll(cells, i)
+            if (interfaceCells[celli])
             {
-                const label celli = cells[i];
-
-                G[celli] += an[i]*sqr(d[i])/magSqr(d[i]);
-                b[celli] += an[i]*(sn[i] - sigma[celli])*d[i]/magSqr(d[i]);
+                sS[celli] =
+                    sigmaFunction->value(max(Ts[celli], solidus.value()));
+                sW[celli] = alphaLiquid[celli];
             }
         }
 
-        // A direction without liquid neighbors has no gradient
-        forAll(G, celli)
+        // Cells without a value that hold liquid, or gas, take the weighted
+        // mean of their face neighbors. The value stands at the weighted mean
+        // position of its sources
         {
-            const scalar trG = tr(G[celli]);
+            sigmaS.correctBoundaryConditions();
+            sigmaSw.correctBoundaryConditions();
 
-            if (trG > vSmall)
+            scalarField num(mesh.nCells(), 0);
+            scalarField den(mesh.nCells(), 0);
+            vectorField nPos(mesh.nCells(), Zero);
+
+            forAll(neighbour, facei)
             {
-                gradSigma[celli] =
-                    inv(G[celli]/trG + 1e-10*symmTensor::I) & (b[celli]/trG);
+                const label own = owner[facei];
+                const label nei = neighbour[facei];
+                const vector d(C[nei] - C[own]);
+
+                num[own] += sW[nei]*sS[nei];
+                den[own] += sW[nei];
+                nPos[own] += sW[nei]*d;
+
+                num[nei] += sW[own]*sS[own];
+                den[nei] += sW[own];
+                nPos[nei] -= sW[own]*d;
+            }
+
+            forAll(mesh.boundary(), patchi)
+            {
+                const fvPatchScalarField& wp = sigmaSw.boundaryField()[patchi];
+
+                if (wp.coupled())
+                {
+                    const scalarField wn(wp.patchNeighbourField());
+                    const scalarField sn
+                    (
+                        sigmaS.boundaryField()[patchi].patchNeighbourField()
+                    );
+                    const labelUList& cells =
+                        mesh.boundary()[patchi].faceCells();
+                    const vectorField d(mesh.boundary()[patchi].delta());
+
+                    forAll(cells, i)
+                    {
+                        num[cells[i]] += wn[i]*sn[i];
+                        den[cells[i]] += wn[i];
+                        nPos[cells[i]] += wn[i]*d[i];
+                    }
+                }
+            }
+
+            forAll(num, celli)
+            {
+                const scalar share =
+                    alpha1c[celli] >= alphaLo
+                  ? alphaLiquid[celli]/max(alpha1c[celli], alphaRef)
+                  : scalar(1);
+
+                if (!interfaceCells[celli] && share > 0 && den[celli] > 0)
+                {
+                    sS[celli] = num[celli]/den[celli];
+                    sW[celli] = share*min(scalar(1), den[celli]);
+                    sP[celli] = nPos[celli]/den[celli];
+                }
+            }
+        }
+        sigmaS.correctBoundaryConditions();
+        sigmaSw.correctBoundaryConditions();
+        sigmaSPos.correctBoundaryConditions();
+
+        // Gradient of sigma in the interface cells by least squares over the
+        // face neighbors
+        volScalarField gradSigmaW
+        (
+            volScalarField::New
+            (
+                "gradSigmaW",
+                mesh,
+                dimensionedScalar(dimless, 0)
+            )
+        );
+        scalarField& gW = gradSigmaW.primitiveFieldRef();
+        vectorField& gS = gradSigma.primitiveFieldRef();
+        {
+            symmTensorField G(mesh.nCells(), Zero);
+            vectorField b(mesh.nCells(), Zero);
+            scalarField s(mesh.nCells(), 0);
+
+            auto add = [&]
+            (
+                const label celli,
+                const scalar w,
+                const vector& d,
+                const scalar magSqrD0,
+                const scalar dSigma
+            )
+            {
+                G[celli] += w*sqr(d);
+                b[celli] += w*dSigma*d;
+                s[celli] += w*magSqrD0;
+            };
+
+            forAll(neighbour, facei)
+            {
+                const label own = owner[facei];
+                const label nei = neighbour[facei];
+
+                if (!interfaceCells[own] && !interfaceCells[nei])
+                {
+                    continue;
+                }
+
+                const vector d0(C[nei] - C[own]);
+
+                if (interfaceCells[own])
+                {
+                    add
+                    (
+                        own,
+                        sW[nei],
+                        d0 + sP[nei],
+                        magSqr(d0),
+                        sS[nei] - sS[own]
+                    );
+                }
+                if (interfaceCells[nei])
+                {
+                    add
+                    (
+                        nei,
+                        sW[own],
+                        sP[own] - d0,
+                        magSqr(d0),
+                        sS[own] - sS[nei]
+                    );
+                }
+            }
+
+            forAll(mesh.boundary(), patchi)
+            {
+                const fvPatchScalarField& wp = sigmaSw.boundaryField()[patchi];
+
+                if (wp.coupled())
+                {
+                    const scalarField wn(wp.patchNeighbourField());
+                    const scalarField sn
+                    (
+                        sigmaS.boundaryField()[patchi].patchNeighbourField()
+                    );
+                    const vectorField pn
+                    (
+                        sigmaSPos.boundaryField()[patchi].patchNeighbourField()
+                    );
+                    const labelUList& cells =
+                        mesh.boundary()[patchi].faceCells();
+                    const vectorField d0(mesh.boundary()[patchi].delta());
+
+                    forAll(cells, i)
+                    {
+                        const label celli = cells[i];
+
+                        if (interfaceCells[celli])
+                        {
+                            add
+                            (
+                                celli,
+                                wn[i],
+                                d0[i] + pn[i],
+                                magSqr(d0[i]),
+                                sn[i] - sS[celli]
+                            );
+                        }
+                    }
+                }
+            }
+
+            forAll(G, celli)
+            {
+                if (interfaceCells[celli] && sW[celli] > 0 && s[celli] > vSmall)
+                {
+                    const symmTensor Gs(G[celli]/s[celli]);
+                    const vector bs(b[celli]/s[celli]);
+
+                    gS[celli] =
+                        inv((Gs & Gs) + sqr(filter)*tensor::I) & (Gs & bs);
+                    gW[celli] = sW[celli];
+                }
+            }
+        }
+
+        // Cells below that hold liquid take the weighted mean gradient of
+        // their face neighbors, twice. Each sweep reads the state at its start
+        for (label sweep = 0; sweep < 2; sweep++)
+        {
+            gradSigma.correctBoundaryConditions();
+            gradSigmaW.correctBoundaryConditions();
+
+            vectorField num(mesh.nCells(), Zero);
+            scalarField den(mesh.nCells(), 0);
+
+            forAll(neighbour, facei)
+            {
+                const label own = owner[facei];
+                const label nei = neighbour[facei];
+
+                num[own] += gW[nei]*gS[nei];
+                den[own] += gW[nei];
+                num[nei] += gW[own]*gS[own];
+                den[nei] += gW[own];
+            }
+
+            forAll(mesh.boundary(), patchi)
+            {
+                const fvPatchScalarField& wp =
+                    gradSigmaW.boundaryField()[patchi];
+
+                if (wp.coupled())
+                {
+                    const scalarField wn(wp.patchNeighbourField());
+                    const vectorField gn
+                    (
+                        gradSigma.boundaryField()[patchi].patchNeighbourField()
+                    );
+                    const labelUList& cells =
+                        mesh.boundary()[patchi].faceCells();
+
+                    forAll(cells, i)
+                    {
+                        num[cells[i]] += wn[i]*gn[i];
+                        den[cells[i]] += wn[i];
+                    }
+                }
+            }
+
+            forAll(den, celli)
+            {
+                if
+                (
+                    gW[celli] == 0
+                 && !interfaceCells[celli]
+                 && alpha1c[celli] >= alphaLo
+                 && alphaLiquid[celli] > 0
+                 && den[celli] > 0
+                )
+                {
+                    gS[celli] = num[celli]/den[celli];
+                    gW[celli] = min(scalar(1), den[celli]);
+                }
             }
         }
 

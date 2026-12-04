@@ -14,6 +14,9 @@
   (`emissivity`, `Tambient`).
 - Surface tension, Marangoni stress and recoil pressure are evaluated on the
   liquid side of the interface.
+- The Marangoni stress of `additiveVoFFoam` is evaluated from the temperature
+  at the metal surface, which the `surfaceTemperature` class extrapolates
+  from the metal centroid of the interface cells.
 - `additiveVoFFoam` computes the interface curvature from height functions
   with `curvature heightFunction;` in `transportProperties` (default
   `smoothed`).

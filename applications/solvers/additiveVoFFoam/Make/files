@@ -1,4 +1,5 @@
 pU/heightFunctionCurvature.C
+pU/surfaceTemperature.C
 additiveVoFFoam.C
 
 EXE = $(FOAM_USER_APPBIN)/additiveVoFFoam
