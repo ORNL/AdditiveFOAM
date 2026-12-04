@@ -192,8 +192,6 @@ mesh.schemes().setFluxRequired(p_rgh.name());
 
 #include "createMRF.H"
 
-autoPtr<surfaceVectorField> Uf;
-
 tmp<volScalarField> rAU;
 
 //- Height-function curvature of the interface band
