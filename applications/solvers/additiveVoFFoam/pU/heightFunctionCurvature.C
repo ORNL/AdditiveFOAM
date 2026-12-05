@@ -282,15 +282,28 @@ bool Foam::heightFunctionCurvature::heightCurvature
 
         const scalar d1 = lattice_.delta()[t[0]];
         const scalar hx = (h[2][1] - h[0][1])/(2*d1);
-        const scalar hxx = (h[2][1] - 2*h[1][1] + h[0][1])/sqr(d1);
 
         if (nj)
         {
             const scalar d2 = lattice_.delta()[t[1]];
             const scalar hy = (h[1][2] - h[1][0])/(2*d2);
-            const scalar hyy = (h[1][2] - 2*h[1][1] + h[1][0])/sqr(d2);
             const scalar hxy =
                 (h[2][2] - h[2][0] - h[0][2] + h[0][0])/(4*d1*d2);
+
+            // Second differences weighted over the three rows
+            const scalar w = 0.2;
+            const scalar hxx =
+                (
+                    w*(h[2][0] - 2*h[1][0] + h[0][0])
+                  + (h[2][1] - 2*h[1][1] + h[0][1])
+                  + w*(h[2][2] - 2*h[1][2] + h[0][2])
+                )/((1 + 2*w)*sqr(d1));
+            const scalar hyy =
+                (
+                    w*(h[0][2] - 2*h[0][1] + h[0][0])
+                  + (h[1][2] - 2*h[1][1] + h[1][0])
+                  + w*(h[2][2] - 2*h[2][1] + h[2][0])
+                )/((1 + 2*w)*sqr(d2));
 
             kappa =
               - orientation0
@@ -299,6 +312,8 @@ bool Foam::heightFunctionCurvature::heightCurvature
         }
         else
         {
+            const scalar hxx = (h[2][1] - 2*h[1][1] + h[0][1])/sqr(d1);
+
             kappa = -orientation0*hxx/pow(1 + sqr(hx), 1.5);
         }
 
