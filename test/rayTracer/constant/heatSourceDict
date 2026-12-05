@@ -1,0 +1,60 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "constant";
+    object      heatSourceDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+sources
+{
+    beam
+    {
+        path            scanPath;
+
+        absorption
+        {
+            model           Fresnel;
+            n               2.96;
+            k               4.01;
+            maxReflections  100;
+        }
+
+        heatSource
+        {
+            model       projected;
+            depth       5e-5;
+            tolerance   1e-3;
+            nPoints     (10 10 10);
+
+            profile
+            {
+                model   superGaussian;
+                radius  (1.04e-4 1.04e-4);
+                k       20;
+            }
+
+            projection
+            {
+                model       exponential;
+                nSlope      0;
+                nIntercept  1;
+            }
+        }
+    }
+}
+
+refinement
+{
+    model           none;
+}
+
+// ************************************************************************* //
