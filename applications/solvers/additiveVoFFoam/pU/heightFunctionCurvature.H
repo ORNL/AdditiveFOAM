@@ -66,10 +66,11 @@ private:
 
         const fvMesh& mesh_;
 
-        //- Longest half-column: on the dominant axis the 3x3 stencil spans
-        //  up to 2 cells of height and a column transition up to 3 cells,
-        //  plus a pure end cell
-        static const label nHalf_ = 5;
+        //- Longest half-column: where both slopes of the surface are near 1
+        //  a corner column of the 3x3 stencil crosses the interface up to
+        //  3.5 cells from the row of the cell, in a transition of up to
+        //  5 cells, plus a pure end cell
+        static const label nHalf_ = 7;
 
         //- Stored cells of the band and their neighborhood
         interfaceLattice lattice_;
