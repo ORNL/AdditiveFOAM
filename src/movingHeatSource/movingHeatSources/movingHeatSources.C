@@ -208,13 +208,17 @@ void Foam::movingHeatSources::update()
 {
     forAll(sources_, i)
     {
-        if (sources_[i].absorption().scope() == "surface")
+        if
+        (
+            sources_[i].absorption().scope() == "surface"
+         || sources_[i].maxReflections() > 0
+        )
         {
             FatalErrorInFunction
                 << "Absorption model " << sources_[i].absorption().type()
                 << " of source " << sources_[i].name()
                 << " describes a surface hit; the source is volumetric here. "
-                << "Use constant or Kelly."
+                << "Use constant or Kelly without maxReflections."
                 << exit(FatalError);
         }
     }
@@ -255,6 +259,26 @@ void Foam::movingHeatSources::update(const volScalarField& alpha)
         }
     }
 
+    // Box of the beams that are traced through their reflections: the
+    // bounds of each beam and as much again to each side
+    boundBox box(boundBox::invertedBox);
+    forAll(sources_, i)
+    {
+        if (sources_[i].maxReflections() > 0)
+        {
+            const boundBox& bounds = sources_[i].heatSource().bounds();
+            const point& position = sources_[i].beam().position();
+            const vector reach
+            (
+                max(bounds.span().x(), bounds.span().y())*vector::one
+            );
+
+            box.min() = min(box.min(), position + bounds.min() - reach);
+            box.max() = max(box.max(), position + bounds.max() + reach);
+        }
+    }
+    autoPtr<rayTracer> tracer;
+
     scalarField absorbed(sources_.size(), 0), reflected(sources_.size(), 0);
     labelList nCalls(sources_.size(), 0);
     label sourcei = 0;
@@ -268,7 +292,19 @@ void Foam::movingHeatSources::update(const volScalarField& alpha)
                 sourcei++;
             }
             scalar a = 0, r = 0;
-            tmp<volScalarField> tq(source.qDot(cells, cosTheta, a, r));
+            tmp<volScalarField> tq;
+            if (source.maxReflections() > 0)
+            {
+                if (!tracer.valid())
+                {
+                    tracer.set(new rayTracer(alpha, box));
+                }
+                tq = source.qDot(tracer(), a, r);
+            }
+            else
+            {
+                tq = source.qDot(cells, cosTheta, a, r);
+            }
             if (sourcei < sources_.size())
             {
                 absorbed[sourcei] += a;

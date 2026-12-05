@@ -23,6 +23,8 @@ heatSourceModels/superGaussian/superGaussian.C
 heatSourceModels/modifiedSuperGaussian/modifiedSuperGaussian.C
 heatSourceModels/projected/projected.C
 
+rayTracer/rayTracer.C
+
 movingHeatSources/referenceDimensions.C
 movingHeatSources/movingHeatSource.C
 

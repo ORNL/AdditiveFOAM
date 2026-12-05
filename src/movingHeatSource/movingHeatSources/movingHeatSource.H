@@ -29,6 +29,7 @@ License
 #include "heatSourceModel.H"
 #include "movingBeam.H"
 #include "referenceDimensions.H"
+#include "rayTracer.H"
 #include "volFields.H"
 
 namespace Foam
@@ -42,6 +43,12 @@ class movingHeatSource
     autoPtr<absorptionModel> absorption_;
     autoPtr<heatSourceModel> heatSource_;
     referenceDimensions references_;
+
+    //- Reflections a ray is traced through; 0 for the first hit only
+    label maxReflections_;
+
+    //- Rays per cell width in each direction when traced
+    label raysPerCell_;
 public:
 
     movingHeatSource
@@ -87,10 +94,24 @@ public:
         scalar& reflectedPower
     ) const;
 
+    //- Absorbed power of the rays traced through their reflections off the
+    //  metal surface
+    tmp<volScalarField> qDot
+    (
+        const rayTracer& tracer,
+        scalar& absorbedPower,
+        scalar& reflectedPower
+    ) const;
+
     //- Absorption model
     const absorptionModel& absorption() const
     {
         return absorption_();
+    }
+
+    label maxReflections() const
+    {
+        return maxReflections_;
     }
 
     void operator=(const movingHeatSource&) = delete;

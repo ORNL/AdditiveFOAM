@@ -46,7 +46,23 @@ Foam::movingHeatSource::movingHeatSource
             mesh_
         )
     ),
-    references_(sourceDict, mesh_)
+    references_(sourceDict, mesh_),
+    maxReflections_
+    (
+        sourceDict.subDict("absorption").lookupOrDefault<label>
+        (
+            "maxReflections",
+            0
+        )
+    ),
+    raysPerCell_
+    (
+        sourceDict.subDict("absorption").lookupOrDefault<label>
+        (
+            "raysPerCell",
+            3
+        )
+    )
 {
     update();
 }
@@ -277,6 +293,54 @@ Foam::tmp<Foam::volScalarField> Foam::movingHeatSource::qDot
 
     reduce(absorbedPower, sumOp<scalar>());
     reduce(reflectedPower, sumOp<scalar>());
+
+    return tqDot;
+}
+
+
+Foam::tmp<Foam::volScalarField> Foam::movingHeatSource::qDot
+(
+    const rayTracer& tracer,
+    scalar& absorbedPower,
+    scalar& reflectedPower
+) const
+{
+    absorbedPower = 0;
+    reflectedPower = 0;
+
+    tmp<volScalarField> tqDot
+    (
+        new volScalarField
+        (
+            IOobject
+            (
+                "qDot_" + name_,
+                mesh_.time().name(),
+                mesh_,
+                IOobject::NO_READ,
+                IOobject::NO_WRITE
+            ),
+            mesh_,
+            dimensionedScalar("zero", dimPower/dimVolume, 0)
+        )
+    );
+
+    if (beam_.power() > small)
+    {
+        tracer.trace
+        (
+            beam_.position(),
+            beam_.power(),
+            heatSource_(),
+            absorption_(),
+            references_.aspectRatio(),
+            maxReflections_,
+            raysPerCell_,
+            tqDot.ref().primitiveFieldRef(),
+            absorbedPower,
+            reflectedPower
+        );
+    }
 
     return tqDot;
 }

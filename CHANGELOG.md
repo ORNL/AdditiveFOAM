@@ -10,6 +10,10 @@
 - Added the `Fresnel` absorption model for the surface flux of
   `additiveVoFFoam`, with `optical` refractive indices in the material files.
   The log reports the absorbed and reflected power of each beam.
+- `additiveVoFFoam` traces the rays of a beam through their reflections off
+  the metal surface with `maxReflections` in the `absorption` dictionary of
+  a `constant` or `Fresnel` source (`raysPerCell`, default 3, sets the rays
+  per cell width). The result does not depend on the decomposition.
 - `additiveVoFFoam` cools the free surface by evaporation and radiation
   (`emissivity`, `Tambient`).
 - Surface tension, Marangoni stress and recoil pressure are evaluated on the
