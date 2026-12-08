@@ -111,7 +111,7 @@ Foam::vector Foam::rayTracer::normal
     const Vector<label>& D = mesh_.solutionD();
 
     // Gaussian weights of this width in cells, cut at 2.5 widths
-    const scalar sigma = 1.25;
+    const scalar sigma = 0.6;
     const scalar rMax = 2.5*sigma;
     const label nr = label(ceil(rMax)) + 1;
 
