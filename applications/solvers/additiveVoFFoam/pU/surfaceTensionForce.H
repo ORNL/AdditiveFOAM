@@ -444,12 +444,13 @@ surfaceScalarField surfaceTensionForce
         gradSigma.correctBoundaryConditions();
     }
 
-    // Marangoni stress
+    // Marangoni stress, weighted by the liquid fraction as the surface
+    // pressure
     const surfaceVectorField gradSigmaf(liquidFace(gradSigma));
 
     surfaceTensionForce +=
         (
             (gradSigmaf - (gradSigmaf & nHatf)*nHatf) & mesh.Sf()/mesh.magSf()
         )
-       *fvc::interpolate(alpha1c)*2*mag(fvc::interpolate(gradAlpha1));
+       *alphaLiquidf*2*mag(fvc::interpolate(gradAlpha1));
 }
