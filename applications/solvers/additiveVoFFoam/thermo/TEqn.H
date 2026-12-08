@@ -26,27 +26,12 @@
 
     const labelList surfaceCells(sources.surfaceCells(alpha1));
 
-    // Cooled area of each surface cell: its horizontal cross-section over
-    // the cosine of the surface inclination
+    // Cooled area of each surface cell
     scalarField coolingArea(surfaceCells.size(), 0);
 
     if (evaporationCoeff > 0 || emissivity > 0)
     {
-        const cellBoxes& boxes = cellBoxes::New(mesh);
-        const volVectorField gradAlpha(fvc::grad(alpha1c));
-
-        forAll(surfaceCells, i)
-        {
-            const label celli = surfaceCells[i];
-
-            const scalar cosTheta =
-                max
-                (
-                    mag(gradAlpha[celli].z())/(mag(gradAlpha[celli]) + vSmall),
-                    0.2
-                );
-            coolingArea[i] = mesh.V()[celli]/boxes.span(celli).z()/cosTheta;
-        }
+        #include "thermo/coolingArea.H"
     }
 
     // Heat-capacity flux, convection and conduction at the start of the step
