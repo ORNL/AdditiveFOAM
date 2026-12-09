@@ -76,6 +76,12 @@
         dTs = surfaceT.T(alphaLiquid)().primitiveField() - T.primitiveField();
     }
 
+    // Volume change of the sealed gas, which keeps its temperature
+    const volScalarField::Internal sealedGasDilatation
+    (
+        sealedGas*fvc::div(phi)().internalField()
+    );
+
     while (phaseChange.loop())
     {
         #include "thermo/surfaceCooling.H"
@@ -87,6 +93,7 @@
           + TEqnStep
           - upwindCp.fvcDiv(rhoCpPhi, T)
           + fvc::div(rhoHPhi)
+          - rho2*h2()*sealedGasDilatation
          ==
             phaseChange.latentSource()
           - surfaceCoolingSu

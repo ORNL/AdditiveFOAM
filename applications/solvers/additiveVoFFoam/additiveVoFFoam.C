@@ -40,6 +40,7 @@ Description
 #include "uniformDimensionedFields.H"
 #include "pressureReference.H"
 #include "findRefCell.H"
+#include "syncTools.H"
 
 #include "fvmDdt.H"
 #include "fvmDiv.H"
@@ -124,6 +125,7 @@ int main(int argc, char *argv[])
             #include "alphaEqn.H"
             #include "thermo/TEqn.H"
             #include "pU/UEqn.H"
+            #include "pU/sealedGas.H"
 
             while (pimple.correct())
             {

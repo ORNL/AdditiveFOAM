@@ -174,6 +174,36 @@ volScalarField p
     p_rgh + rho*gh
 );
 
+// Reference pressure: the absolute pressure is p + pRef
+uniformDimensionedScalarField pRef
+(
+    IOobject
+    (
+        "pRef",
+        runTime.constant(),
+        mesh,
+        IOobject::READ_IF_PRESENT,
+        IOobject::NO_WRITE
+    ),
+    dimensionedScalar(dimPressure, 0)
+);
+
+// Cells of gas sealed from every fixed-pressure boundary, and the isothermal
+// compressibility of that gas over the time step
+volScalarField::Internal sealedGas
+(
+    IOobject("sealedGas", runTime.name(), mesh),
+    mesh,
+    dimensionedScalar(dimless, 0)
+);
+
+volScalarField::Internal gasCompressibility
+(
+    IOobject("gasCompressibility", runTime.name(), mesh),
+    mesh,
+    dimensionedScalar(dimless/dimPressure/dimTime, 0)
+);
+
 Foam::pressureReference pressureReference(p, p_rgh, pimple.dict());
 
 if (p_rgh.needReference())

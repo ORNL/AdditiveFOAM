@@ -17,6 +17,10 @@
   of an unpolarized beam. The result does not depend on the decomposition.
 - `additiveVoFFoam` cools the free surface by evaporation and radiation
   (`emissivity`, `Tambient`).
+- `additiveVoFFoam` compresses isothermally the gas that solid locked by the
+  drag seals from every fixed-pressure boundary, about the absolute pressure
+  `p + pRef`, with `pRef` in `constant/pRef`. Gas enclosed by liquid stays
+  incompressible.
 - Surface tension, Marangoni stress and recoil pressure are evaluated on the
   liquid side of the interface.
 - `additiveVoFFoam` evaluates the surface tension, the Marangoni stress, the

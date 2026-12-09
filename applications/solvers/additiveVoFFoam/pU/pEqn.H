@@ -50,6 +50,8 @@
         fvScalarMatrix p_rghEqn
         (
             fvc::div(phiHbyA) - fvm::laplacian(rAUDf, p_rgh)
+          + fvm::Sp(gasCompressibility, p_rgh)
+          - gasCompressibility*p_rgh.oldTime()()
         );
 
         p_rghEqn.setReference
