@@ -29,6 +29,7 @@ License
 #include "dictionary.H"
 #include "fvMesh.H"
 #include "runTimeSelectionTables.H"
+#include <complex>
 
 namespace Foam
 {
@@ -69,6 +70,18 @@ public:
     virtual scalar eta(const scalar aspectRatio, const scalar cosTheta) const
     {
         return eta(aspectRatio);
+    }
+
+    //- Reflection coefficients of the s and p polarizations at the
+    //  incidence cosine cosTheta; false for a model without them
+    virtual bool reflection
+    (
+        const scalar cosTheta,
+        std::complex<scalar>& rs,
+        std::complex<scalar>& rp
+    ) const
+    {
+        return false;
     }
 
     //- Deposition the model applies to: surface, volumetric or any

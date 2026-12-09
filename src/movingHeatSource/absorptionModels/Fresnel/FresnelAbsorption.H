@@ -26,8 +26,9 @@ Class
 
 Description
     Fresnel absorptivity of a metal surface with complex refractive index
-    n + ik for unpolarized light at the local incidence angle. n and k are
-    read from the absorption dictionary or from the optical sub-dictionary of
+    n + ik for unpolarized light at the local incidence angle, and the
+    reflection coefficients of the s and p polarizations. n and k are read
+    from the absorption dictionary or from the optical sub-dictionary of
     transportProperties.
 
 SourceFiles
@@ -70,6 +71,15 @@ public:
 
     //- Absorptivity at the incidence cosine cosTheta
     virtual scalar eta(const scalar aspectRatio, const scalar cosTheta) const;
+
+    //- Reflection coefficients of the s and p polarizations at the
+    //  incidence cosine cosTheta
+    virtual bool reflection
+    (
+        const scalar cosTheta,
+        std::complex<scalar>& rs,
+        std::complex<scalar>& rp
+    ) const;
 
     virtual word scope() const
     {

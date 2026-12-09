@@ -75,10 +75,11 @@ Foam::absorptionModels::Fresnel::Fresnel
 }
 
 
-Foam::scalar Foam::absorptionModels::Fresnel::eta
+bool Foam::absorptionModels::Fresnel::reflection
 (
-    const scalar,
-    const scalar cosTheta
+    const scalar cosTheta,
+    std::complex<scalar>& rs,
+    std::complex<scalar>& rp
 ) const
 {
     const scalar cosI = min(max(cosTheta, scalar(0)), scalar(1));
@@ -86,8 +87,21 @@ Foam::scalar Foam::absorptionModels::Fresnel::eta
     const std::complex<scalar> sin2I(1.0 - sqr(cosI), 0.0);
     const std::complex<scalar> cosT = std::sqrt(1.0 - sin2I/(n2*n2));
 
-    const std::complex<scalar> rs = (cosI - n2*cosT)/(cosI + n2*cosT);
-    const std::complex<scalar> rp = (n2*cosI - cosT)/(n2*cosI + cosT);
+    rs = (cosI - n2*cosT)/(cosI + n2*cosT);
+    rp = (n2*cosI - cosT)/(n2*cosI + cosT);
+
+    return true;
+}
+
+
+Foam::scalar Foam::absorptionModels::Fresnel::eta
+(
+    const scalar,
+    const scalar cosTheta
+) const
+{
+    std::complex<scalar> rs, rp;
+    reflection(cosTheta, rs, rp);
 
     return 1.0 - 0.5*(std::norm(rs) + std::norm(rp));
 }

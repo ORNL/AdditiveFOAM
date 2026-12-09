@@ -42,11 +42,16 @@ Description
     rays, and every processor adds all deposits to its own cells in the
     order of the rays, so the result does not depend on the decomposition.
 
-    At a hit the absorbed part of the ray, from the absorption model at the
-    incidence angle, goes to the first cell more than half full of metal
-    from the hit along the normal, and the rest is reflected. A ray ends at
-    its last allowed reflection, below a thousandth of its power, or where
-    it leaves the block; what it still carries counts as reflected.
+    A ray carries the electric field amplitudes of two waves of orthogonal
+    linear polarization and half the power each, as an unpolarized beam. At
+    a hit their s and p parts, normal to and in the plane of incidence,
+    reflect with the reflection coefficients of the absorption model, and
+    the power they lose is absorbed; for a model without reflection
+    coefficients the absorbed part is the absorptivity at the incidence
+    angle. The absorbed part goes to the first cell more than half full of
+    metal from the hit along the normal. A ray ends at its last allowed
+    reflection, below a thousandth of its power, or where it leaves the
+    block; what it still carries counts as reflected.
 
 SourceFiles
     rayTracer.C

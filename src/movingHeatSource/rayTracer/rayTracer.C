@@ -290,6 +290,30 @@ Foam::scalar Foam::rayTracer::trace
     scalar P = power;
     label nReflections = 0;
 
+    // Electric field amplitudes, real and imaginary parts, of two waves of
+    // orthogonal linear polarization and half the power each: an unpolarized
+    // ray
+    vector Er[2], Ei[2];
+    {
+        direction axis = 0;
+        for (direction i = 1; i < 3; i++)
+        {
+            if (mag(d[i]) < mag(d[axis]))
+            {
+                axis = i;
+            }
+        }
+        vector e(Zero);
+        e[axis] = 1;
+        e = d ^ e;
+        e /= mag(e);
+
+        Er[0] = sqrt(0.5*power)*e;
+        Er[1] = sqrt(0.5*power)*(d ^ e);
+        Ei[0] = Zero;
+        Ei[1] = Zero;
+    }
+
     // After a reflection the ray may start in metal: it walks out of it, or
     // leaves its power there beyond a cell
     bool inside = false;
@@ -396,7 +420,58 @@ Foam::scalar Foam::rayTracer::trace
                     dn = -1;
                 }
 
-                const scalar absorbed = absorption.eta(aspectRatio, -dn)*P;
+                const vector dr(d - 2*dn*n);
+
+                // Absorbed part: the power lost by the s and p parts of the
+                // waves, else the absorptivity at the incidence angle
+                scalar absorbed = 0;
+                std::complex<scalar> rs, rp;
+
+                if (absorption.reflection(-dn, rs, rp))
+                {
+                    // Directions of s, and of p before and after the
+                    // reflection
+                    vector s(d ^ n);
+                    const scalar magS = mag(s);
+                    s /= max(magS, vSmall);
+                    const vector pIn(d ^ s);
+                    const vector pOut(dr ^ s);
+
+                    scalar reflected = 0;
+                    for (label j = 0; j < 2; j++)
+                    {
+                        if (magS > small)
+                        {
+                            const std::complex<scalar> Es
+                            (
+                                rs*std::complex<scalar>(Er[j] & s, Ei[j] & s)
+                            );
+                            const std::complex<scalar> Ep
+                            (
+                                rp
+                               *std::complex<scalar>(Er[j] & pIn, Ei[j] & pIn)
+                            );
+
+                            Er[j] = Es.real()*s + Ep.real()*pOut;
+                            Ei[j] = Es.imag()*s + Ep.imag()*pOut;
+                        }
+                        else
+                        {
+                            // Normal incidence: rp = -rs, both reflect alike
+                            const vector a(Er[j]);
+                            Er[j] = rs.real()*a - rs.imag()*Ei[j];
+                            Ei[j] = rs.imag()*a + rs.real()*Ei[j];
+                        }
+
+                        reflected += magSqr(Er[j]) + magSqr(Ei[j]);
+                    }
+
+                    absorbed = P - reflected;
+                }
+                else
+                {
+                    absorbed = absorption.eta(aspectRatio, -dn)*P;
+                }
 
                 deposit(k, n, absorbed, cells, powers);
                 P -= absorbed;
@@ -408,7 +483,7 @@ Foam::scalar Foam::rayTracer::trace
                 nReflections++;
 
                 // Leave the surface before the next search
-                d -= 2*dn*n;
+                d = dr;
                 p += 1e-3*dMin*d;
                 inside = alpha(p) >= 0.5;
                 insideLength = 0;

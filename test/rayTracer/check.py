@@ -10,6 +10,10 @@ up and away. Rays at r > R hit the plate once. Rays that reach the plate
 beyond the side of the domain leave it, so the total is exact between a
 cut-off at the side and two cells beyond it; the part absorbed by the sphere
 does not depend on the cut-off.
+
+Both reflections of a ray lie in one plane of incidence, the plane through the
+ray and the axis, so the s and p parts of an unpolarized ray reflect
+separately and it absorbs 1 - (Rs1 Rs2 + Rp1 Rp2)/2.
 """
 
 import re
@@ -23,13 +27,13 @@ nCells = (112, 112, 48)
 zPlate = 8
 
 
-def reflectivity(cosI):
-    """Fresnel reflectivity for unpolarized light."""
+def reflectivities(cosI):
+    """Fresnel reflectivities of the s and p polarizations."""
     n2 = complex(n, k)
     cosT = np.sqrt(1 - (1 - cosI**2)/n2**2 + 0j)
     rs = (cosI - n2*cosT)/(cosI + n2*cosT)
     rp = (n2*cosI - cosT)/(n2*cosI + cosT)
-    return 0.5*(abs(rs)**2 + abs(rp)**2)
+    return abs(rs)**2, abs(rp)**2
 
 
 def exact(cutOff, h=2.5e-7):
@@ -39,21 +43,22 @@ def exact(cutOff, h=2.5e-7):
     r = np.hypot(X, Y)
     w = np.exp(-2*(r/Rb)**20)
 
-    A = np.full(r.shape, 1 - reflectivity(1.0))
+    Rs0, Rp0 = reflectivities(1.0)
+    A = np.full(r.shape, 1 - 0.5*(Rs0 + Rp0))
     S = np.zeros(r.shape)
 
     s = r < R
     t = np.arcsin(r[s]/R)
-    R1 = reflectivity(np.cos(t))
-    S[s] = 1 - R1
+    Rs1, Rp1 = reflectivities(np.cos(t))
+    S[s] = 1 - 0.5*(Rs1 + Rp1)
 
     # Plate hit of the rays reflected downward
     rp = r[s] + R*(1 + np.cos(t))*np.tan(np.pi - 2*t)
     side = np.maximum(abs(X[s]), abs(Y[s]))/np.maximum(r[s], 1e-30)*rp
     down = (t > np.pi/4) & (side <= cutOff)
 
-    A[s] = 1 - R1
-    A[s] = np.where(down, 1 - R1*reflectivity(-np.cos(2*t)), A[s])
+    Rs2, Rp2 = reflectivities(-np.cos(2*t))
+    A[s] = np.where(down, 1 - 0.5*(Rs1*Rs2 + Rp1*Rp2), S[s])
 
     return (w*S).sum()/w.sum(), (w*A).sum()/w.sum()
 
